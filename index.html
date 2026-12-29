@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Snowmaking Conditions — Wet-Bulb Chart &amp; Live Resort Weather</title>
+    <meta
+      name="description"
+      content="Explore optimal snowmaking conditions across temperature and relative humidity with live wet-bulb weather data for US ski resorts."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b4f6c'/%3E%3Cpath d='M16 6v20M7.3 11l17.4 10M24.7 11L7.3 21M16 6l-3 3m3-3l3 3m-3 17l-3-3m3 3l3-3' stroke='%23e0f2fe' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand-group">
+          <svg
+            class="brand-mark"
+            width="28"
+            height="28"
+            viewBox="0 0 28 28"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M14 2.5v23M4.04 8.25l19.92 11.5M23.96 8.25L4.04 19.75"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+            <path
+              d="M14 2.5l-3 3M14 2.5l3 3M14 25.5l-3-3M14 25.5l3-3M4.04 8.25l4.1.6M4.04 8.25l1.5 3.8M23.96 19.75l-4.1-.6M23.96 19.75l-1.5-3.8"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+          </svg>
+          <div>
+            <h1 id="main-heading" class="site-title" tabindex="-1">Snowmaking Conditions</h1>
+            <p class="site-subtitle">Wet-bulb temperature &amp; humidity chart with live US resort weather</p>
+          </div>
+        </div>
+
+        <div class="header-actions" role="group" aria-label="Display preferences">
+          <fieldset class="segmented-control" id="unit-toggle">
+            <legend class="visually-hidden">Temperature units</legend>
+            <input type="radio" name="units" id="units-imperial" value="imperial" checked />
+            <label for="units-imperial">°F</label>
+            <input type="radio" name="units" id="units-metric" value="metric" />
+            <label for="units-metric">°C</label>
+          </fieldset>
+
+          <label for="theme-select" class="visually-hidden">Color theme</label>
+          <select id="theme-select" class="compact-select" aria-label="Color theme">
+            <option value="auto">Theme: Auto</option>
+            <option value="light">Theme: Light</option>
+            <option value="dark">Theme: Dark</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="container main-content">
+      <!-- Resort Selection Controls -->
+      <section class="control-bar" aria-label="Resort selection">
+        <div class="control-field control-field-locate">
+          <span class="control-label" aria-hidden="true">Nearest Resort</span>
+          <button type="button" id="locate-btn" class="btn btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="7" />
+              <circle cx="12" cy="12" r="2" />
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+            </svg>
+            <span id="locate-btn-label">Use My Location</span>
+          </button>
+        </div>
+
+        <div class="control-field control-field-pack" id="pack-filter-wrap" hidden>
+          <label for="pack-select" class="control-label">Country / Pack</label>
+          <select id="pack-select" class="form-select"></select>
+        </div>
+
+        <div class="control-field control-field-region">
+          <label for="region-select" class="control-label">Region</label>
+          <select id="region-select" class="form-select">
+            <option value="all">All US Regions</option>
+          </select>
+        </div>
+
+        <div class="control-field control-field-resort">
+          <label for="resort-select" class="control-label">Ski Resort</label>
+          <select id="resort-select" class="form-select"></select>
+        </div>
+      </section>
+
+      <div id="location-feedback" class="feedback-line" aria-live="polite" hidden></div>
+
+      <!-- Primary 2-column Workspace -->
+      <div class="workspace-grid">
+        <!-- Left: Interactive Psychrometric Chart -->
+        <section class="chart-panel" aria-labelledby="chart-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="chart-heading" class="panel-title">Temperature &amp; Humidity Chart</h2>
+              <p class="panel-meta" id="chart-elevation-note">Calculated at standard sea-level pressure</p>
+            </div>
+            <div class="legend-strip" aria-label="Snowmaking zone legend">
+              <span class="legend-item"><span class="legend-swatch zone-optimal" aria-hidden="true"></span>✦ Optimal ≤20°F wb</span>
+              <span class="legend-item"><span class="legend-swatch zone-good" aria-hidden="true"></span>● Good 20–25°F</span>
+              <span class="legend-item"><span class="legend-swatch zone-marginal" aria-hidden="true"></span>▲ Marginal 25–28°F</span>
+              <span class="legend-item"><span class="legend-swatch zone-too-warm" aria-hidden="true"></span>✕ Too Warm &gt;28°F</span>
+            </div>
+          </div>
+
+          <!-- Inline hover / pin readout bar (never covers the cursor) -->
+          <div class="probe-bar" id="probe-bar" aria-live="polite">
+            <span class="probe-text" id="probe-text">
+              Move over the chart to inspect wet-bulb temperature, or click to pin a what-if test point.
+            </span>
+            <button type="button" id="clear-pin-btn" class="text-btn" hidden>Clear pin</button>
+          </div>
+
+          <figure class="chart-figure">
+            <div class="chart-scroll">
+              <div id="chart-mount" class="chart-mount"></div>
+            </div>
+            <figcaption class="chart-caption">
+              Solid lines show constant wet-bulb temperature adjusted for the active resort elevation. Click anywhere on the grid to test hypothetical conditions.
+            </figcaption>
+          </figure>
+        </section>
+
+        <!-- Right: Live Conditions Inspector -->
+        <aside class="inspector-panel" aria-labelledby="inspector-heading">
+          <div class="inspector-top">
+            <div>
+              <h2 id="inspector-heading" class="resort-name">Loading resort…</h2>
+              <p class="resort-meta" id="resort-meta">—</p>
+            </div>
+            <button type="button" id="refresh-btn" class="icon-btn" aria-label="Refresh live weather">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Elevation Band & Forecast Overlay Toggles -->
+          <div class="inspector-controls">
+            <fieldset class="segmented-control segmented-full" id="band-toggle">
+              <legend class="control-label">Elevation Band</legend>
+              <input type="radio" name="band" id="band-base" value="base" />
+              <label for="band-base">Base</label>
+              <input type="radio" name="band" id="band-mid" value="mid" checked />
+              <label for="band-mid">Mid</label>
+              <input type="radio" name="band" id="band-summit" value="summit" />
+              <label for="band-summit">Summit</label>
+            </fieldset>
+
+            <label class="toggle-row" for="forecast-toggle">
+              <input type="checkbox" id="forecast-toggle" checked />
+              <span>Show 24-hour forecast path</span>
+            </label>
+          </div>
+
+          <!-- Error / Loading Status -->
+          <div id="weather-error" class="error-banner" role="alert" hidden>
+            <p id="weather-error-text"></p>
+            <button type="button" id="retry-btn" class="btn btn-secondary">Retry</button>
+          </div>
+
+          <!-- Verdict Banner -->
+          <div id="verdict-card" class="verdict-card zone-loading" aria-live="polite">
+            <div class="verdict-head">
+              <span class="verdict-symbol" id="verdict-symbol" aria-hidden="true">⋯</span>
+              <strong class="verdict-title" id="verdict-title">Fetching weather…</strong>
+            </div>
+            <p class="verdict-summary" id="verdict-summary">Contacting Open-Meteo for current resort conditions.</p>
+            <p class="verdict-rec" id="verdict-rec"></p>
+          </div>
+
+          <!-- 2x2 Key Metrics -->
+          <dl class="metrics-grid" aria-label="Current weather metrics">
+            <div class="metric-cell">
+              <dt>Air Temp</dt>
+              <dd id="metric-temp" class="tabular">—</dd>
+            </div>
+            <div class="metric-cell">
+              <dt>Humidity</dt>
+              <dd id="metric-rh" class="tabular">—</dd>
+            </div>
+            <div class="metric-cell">
+              <dt>Wet-Bulb</dt>
+              <dd id="metric-wb" class="tabular">—</dd>
+            </div>
+            <div class="metric-cell">
+              <dt>Wind</dt>
+              <dd id="metric-wind" class="tabular">—</dd>
+            </div>
+          </dl>
+
+          <p class="observation-note" id="observation-note">
+            <span id="weather-sky">—</span>
+          </p>
+
+          <div id="wind-advisory" class="advisory-note" hidden>
+            <span aria-hidden="true">⚑</span>
+            <span>High wind speeds (25+ mph / 40+ km/h) can blow plumes off-trail and reduce snowmaking efficiency.</span>
+          </div>
+
+          <!-- 24-hour Snowmaking Window Summary -->
+          <div class="window-box" aria-labelledby="window-heading">
+            <h3 id="window-heading" class="sub-heading">Next 24 Hours</h3>
+            <p class="window-stat" id="window-stat">—</p>
+            <p class="window-detail" id="window-detail">—</p>
+          </div>
+
+          <!-- Nearby Resorts Quick Switcher (shown after geolocation) -->
+          <div id="nearby-section" class="nearby-section" hidden>
+            <h3 class="sub-heading">Nearby Resorts</h3>
+            <div id="nearby-chips" class="chip-list"></div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Accessible Tabular Reference Alternative for the Chart -->
+      <section class="reference-section" aria-label="Accessible chart data table">
+        <details class="reference-details" id="reference-details">
+          <summary class="reference-summary">
+            View Maximum Temperature by Humidity Table (Chart Alternative)
+          </summary>
+          <div class="table-wrap">
+            <table class="reference-table">
+              <caption id="reference-caption">
+                Maximum air temperature for each snowmaking wet-bulb zone at the current elevation.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Relative Humidity</th>
+                  <th scope="col">Optimal (≤ 20°F wb)</th>
+                  <th scope="col">Good (≤ 25°F wb)</th>
+                  <th scope="col">Marginal (≤ 28°F wb)</th>
+                </tr>
+              </thead>
+              <tbody id="reference-tbody"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <!-- Concise Explainer -->
+      <section class="explainer-section" aria-labelledby="explainer-heading">
+        <h2 id="explainer-heading" class="section-heading">How Snowmaking Works</h2>
+        <div class="explainer-grid">
+          <article class="explainer-card">
+            <h3>Wet-Bulb Beats Air Temp</h3>
+            <p>
+              Water droplets shot from snowguns cool down as a tiny fraction evaporates into the surrounding air. The lowest temperature they can reach is the <strong>wet-bulb temperature</strong>—combining air temperature, humidity, and elevation pressure.
+            </p>
+          </article>
+          <article class="explainer-card">
+            <h3>Dry Air Helps Above Freezing</h3>
+            <p>
+              When humidity is very low (for example 15–25% RH), evaporative cooling drops droplets well below freezing even when the thermometer reads 35°F to 38°F (2°C to 3°C), letting resorts keep guns running during dry shoulder seasons.
+            </p>
+          </article>
+          <article class="explainer-card">
+            <h3>Elevation Matters</h3>
+            <p>
+              Higher mountain elevations have lower barometric pressure, which speeds up evaporation and pushes wet-bulb temperature slightly lower for the same temperature and humidity—plus air is naturally cooler as you climb.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>
+          Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0). Resort elevations are approximate base and summit figures.
+        </p>
+        <p class="footer-note">
+          Built with modular regional resort packs—add a JSON file in <code>src/data/resorts/packs/</code> to extend worldwide.
+        </p>
+      </div>
+    </footer>
+
+    <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

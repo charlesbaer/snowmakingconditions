@@ -1,0 +1,828 @@
+{
+  "packId": "us",
+  "country": "US",
+  "label": "United States",
+  "resorts": [
+    {
+      "id": "us-vt-killington",
+      "name": "Killington",
+      "stateOrRegion": "VT",
+      "subregion": "Northeast",
+      "lat": 43.6045,
+      "lon": -72.8201,
+      "elevationFt": { "base": 1165, "summit": 4241 },
+      "notes": "One of the largest snowmaking systems in North America."
+    },
+    {
+      "id": "us-vt-stowe",
+      "name": "Stowe Mountain Resort",
+      "stateOrRegion": "VT",
+      "subregion": "Northeast",
+      "lat": 44.5303,
+      "lon": -72.7814,
+      "elevationFt": { "base": 1280, "summit": 4395 }
+    },
+    {
+      "id": "us-vt-sugarbush",
+      "name": "Sugarbush",
+      "stateOrRegion": "VT",
+      "subregion": "Northeast",
+      "lat": 44.1359,
+      "lon": -72.9051,
+      "elevationFt": { "base": 1483, "summit": 4083 }
+    },
+    {
+      "id": "us-vt-okemo",
+      "name": "Okemo Mountain Resort",
+      "stateOrRegion": "VT",
+      "subregion": "Northeast",
+      "lat": 43.4018,
+      "lon": -72.717,
+      "elevationFt": { "base": 1144, "summit": 3344 }
+    },
+    {
+      "id": "us-vt-stratton",
+      "name": "Stratton Mountain",
+      "stateOrRegion": "VT",
+      "subregion": "Northeast",
+      "lat": 43.1134,
+      "lon": -72.9078,
+      "elevationFt": { "base": 1872, "summit": 3875 }
+    },
+    {
+      "id": "us-vt-mount-snow",
+      "name": "Mount Snow",
+      "stateOrRegion": "VT",
+      "subregion": "Northeast",
+      "lat": 42.9602,
+      "lon": -72.9209,
+      "elevationFt": { "base": 1900, "summit": 3600 }
+    },
+    {
+      "id": "us-vt-jay-peak",
+      "name": "Jay Peak",
+      "stateOrRegion": "VT",
+      "subregion": "Northeast",
+      "lat": 44.9381,
+      "lon": -72.5045,
+      "elevationFt": { "base": 1815, "summit": 3968 }
+    },
+    {
+      "id": "us-vt-smugglers-notch",
+      "name": "Smugglers' Notch",
+      "stateOrRegion": "VT",
+      "subregion": "Northeast",
+      "lat": 44.5887,
+      "lon": -72.7904,
+      "elevationFt": { "base": 1030, "summit": 3640 }
+    },
+    {
+      "id": "us-nh-loon",
+      "name": "Loon Mountain",
+      "stateOrRegion": "NH",
+      "subregion": "Northeast",
+      "lat": 44.0369,
+      "lon": -71.6214,
+      "elevationFt": { "base": 950, "summit": 3050 }
+    },
+    {
+      "id": "us-nh-bretton-woods",
+      "name": "Bretton Woods",
+      "stateOrRegion": "NH",
+      "subregion": "Northeast",
+      "lat": 44.2597,
+      "lon": -71.4623,
+      "elevationFt": { "base": 1600, "summit": 3100 }
+    },
+    {
+      "id": "us-nh-cannon",
+      "name": "Cannon Mountain",
+      "stateOrRegion": "NH",
+      "subregion": "Northeast",
+      "lat": 44.1566,
+      "lon": -71.6987,
+      "elevationFt": { "base": 1934, "summit": 4080 }
+    },
+    {
+      "id": "us-nh-wildcat",
+      "name": "Wildcat Mountain",
+      "stateOrRegion": "NH",
+      "subregion": "Northeast",
+      "lat": 44.2636,
+      "lon": -71.2392,
+      "elevationFt": { "base": 1950, "summit": 4062 }
+    },
+    {
+      "id": "us-nh-sunapee",
+      "name": "Mount Sunapee",
+      "stateOrRegion": "NH",
+      "subregion": "Northeast",
+      "lat": 43.331,
+      "lon": -72.0804,
+      "elevationFt": { "base": 1230, "summit": 2743 }
+    },
+    {
+      "id": "us-nh-waterville",
+      "name": "Waterville Valley",
+      "stateOrRegion": "NH",
+      "subregion": "Northeast",
+      "lat": 43.9652,
+      "lon": -71.5276,
+      "elevationFt": { "base": 1984, "summit": 4004 }
+    },
+    {
+      "id": "us-me-sunday-river",
+      "name": "Sunday River",
+      "stateOrRegion": "ME",
+      "subregion": "Northeast",
+      "lat": 44.4734,
+      "lon": -70.8569,
+      "elevationFt": { "base": 800, "summit": 3140 }
+    },
+    {
+      "id": "us-me-sugarloaf",
+      "name": "Sugarloaf",
+      "stateOrRegion": "ME",
+      "subregion": "Northeast",
+      "lat": 45.0314,
+      "lon": -70.3131,
+      "elevationFt": { "base": 1417, "summit": 4237 }
+    },
+    {
+      "id": "us-me-saddleback",
+      "name": "Saddleback Maine",
+      "stateOrRegion": "ME",
+      "subregion": "Northeast",
+      "lat": 44.9369,
+      "lon": -70.5031,
+      "elevationFt": { "base": 2120, "summit": 4120 }
+    },
+    {
+      "id": "us-ny-whiteface",
+      "name": "Whiteface Mountain",
+      "stateOrRegion": "NY",
+      "subregion": "Northeast",
+      "lat": 44.3659,
+      "lon": -73.9026,
+      "elevationFt": { "base": 1220, "summit": 4650 }
+    },
+    {
+      "id": "us-ny-gore",
+      "name": "Gore Mountain",
+      "stateOrRegion": "NY",
+      "subregion": "Northeast",
+      "lat": 43.6731,
+      "lon": -74.0067,
+      "elevationFt": { "base": 998, "summit": 3600 }
+    },
+    {
+      "id": "us-ny-hunter",
+      "name": "Hunter Mountain",
+      "stateOrRegion": "NY",
+      "subregion": "Northeast",
+      "lat": 42.2032,
+      "lon": -74.225,
+      "elevationFt": { "base": 1600, "summit": 3200 }
+    },
+    {
+      "id": "us-ny-windham",
+      "name": "Windham Mountain Club",
+      "stateOrRegion": "NY",
+      "subregion": "Northeast",
+      "lat": 42.2995,
+      "lon": -74.2602,
+      "elevationFt": { "base": 1500, "summit": 3100 }
+    },
+    {
+      "id": "us-ny-belleayre",
+      "name": "Belleayre Mountain",
+      "stateOrRegion": "NY",
+      "subregion": "Northeast",
+      "lat": 42.1387,
+      "lon": -74.5042,
+      "elevationFt": { "base": 2025, "summit": 3429 }
+    },
+    {
+      "id": "us-ny-holiday-valley",
+      "name": "Holiday Valley",
+      "stateOrRegion": "NY",
+      "subregion": "Northeast",
+      "lat": 42.2654,
+      "lon": -78.674,
+      "elevationFt": { "base": 1500, "summit": 2250 }
+    },
+    {
+      "id": "us-ma-jiminy-peak",
+      "name": "Jiminy Peak",
+      "stateOrRegion": "MA",
+      "subregion": "Northeast",
+      "lat": 42.5562,
+      "lon": -73.2932,
+      "elevationFt": { "base": 1240, "summit": 2380 }
+    },
+    {
+      "id": "us-ma-wachusett",
+      "name": "Wachusett Mountain",
+      "stateOrRegion": "MA",
+      "subregion": "Northeast",
+      "lat": 42.4998,
+      "lon": -71.8869,
+      "elevationFt": { "base": 1006, "summit": 2006 }
+    },
+    {
+      "id": "us-ct-mohawk",
+      "name": "Mohawk Mountain",
+      "stateOrRegion": "CT",
+      "subregion": "Northeast",
+      "lat": 41.8386,
+      "lon": -73.3145,
+      "elevationFt": { "base": 960, "summit": 1600 }
+    },
+    {
+      "id": "us-pa-camelback",
+      "name": "Camelback Resort",
+      "stateOrRegion": "PA",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 41.0504,
+      "lon": -75.3547,
+      "elevationFt": { "base": 1333, "summit": 2133 }
+    },
+    {
+      "id": "us-pa-blue-mountain",
+      "name": "Blue Mountain Resort",
+      "stateOrRegion": "PA",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 40.8195,
+      "lon": -75.5127,
+      "elevationFt": { "base": 518, "summit": 1600 }
+    },
+    {
+      "id": "us-pa-elk",
+      "name": "Elk Mountain",
+      "stateOrRegion": "PA",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 41.7239,
+      "lon": -75.5582,
+      "elevationFt": { "base": 1767, "summit": 2693 }
+    },
+    {
+      "id": "us-pa-seven-springs",
+      "name": "Seven Springs",
+      "stateOrRegion": "PA",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 40.0226,
+      "lon": -79.2974,
+      "elevationFt": { "base": 2240, "summit": 2994 }
+    },
+    {
+      "id": "us-pa-liberty",
+      "name": "Liberty Mountain",
+      "stateOrRegion": "PA",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 39.7634,
+      "lon": -77.3752,
+      "elevationFt": { "base": 570, "summit": 1190 }
+    },
+    {
+      "id": "us-nj-mountain-creek",
+      "name": "Mountain Creek",
+      "stateOrRegion": "NJ",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 41.1869,
+      "lon": -74.5067,
+      "elevationFt": { "base": 440, "summit": 1480 }
+    },
+    {
+      "id": "us-md-wisp",
+      "name": "Wisp Resort",
+      "stateOrRegion": "MD",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 39.5567,
+      "lon": -79.3638,
+      "elevationFt": { "base": 2415, "summit": 3115 }
+    },
+    {
+      "id": "us-wv-snowshoe",
+      "name": "Snowshoe Mountain",
+      "stateOrRegion": "WV",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 38.4094,
+      "lon": -79.9936,
+      "elevationFt": { "base": 3348, "summit": 4848 }
+    },
+    {
+      "id": "us-wv-timberline",
+      "name": "Timberline Mountain",
+      "stateOrRegion": "WV",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 39.0432,
+      "lon": -79.3894,
+      "elevationFt": { "base": 3268, "summit": 4268 }
+    },
+    {
+      "id": "us-wv-canaan-valley",
+      "name": "Canaan Valley Resort",
+      "stateOrRegion": "WV",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 39.0007,
+      "lon": -79.4573,
+      "elevationFt": { "base": 3430, "summit": 4280 }
+    },
+    {
+      "id": "us-va-massanutten",
+      "name": "Massanutten Resort",
+      "stateOrRegion": "VA",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 38.4071,
+      "lon": -78.7586,
+      "elevationFt": { "base": 1750, "summit": 2925 }
+    },
+    {
+      "id": "us-va-wintergreen",
+      "name": "Wintergreen Resort",
+      "stateOrRegion": "VA",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 37.9265,
+      "lon": -78.9439,
+      "elevationFt": { "base": 2512, "summit": 3515 }
+    },
+    {
+      "id": "us-nc-sugar-mountain",
+      "name": "Sugar Mountain",
+      "stateOrRegion": "NC",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 36.1211,
+      "lon": -81.8691,
+      "elevationFt": { "base": 4100, "summit": 5300 }
+    },
+    {
+      "id": "us-nc-beech-mountain",
+      "name": "Beech Mountain",
+      "stateOrRegion": "NC",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 36.1951,
+      "lon": -81.8781,
+      "elevationFt": { "base": 4675, "summit": 5506 },
+      "notes": "Highest ski area in eastern North America."
+    },
+    {
+      "id": "us-nc-appalachian",
+      "name": "Appalachian Ski Mtn.",
+      "stateOrRegion": "NC",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 36.1714,
+      "lon": -81.6626,
+      "elevationFt": { "base": 3635, "summit": 4000 }
+    },
+    {
+      "id": "us-mi-boynes-mountain",
+      "name": "Boyne Mountain",
+      "stateOrRegion": "MI",
+      "subregion": "Midwest",
+      "lat": 45.1636,
+      "lon": -84.9333,
+      "elevationFt": { "base": 620, "summit": 1120 }
+    },
+    {
+      "id": "us-mi-highlands",
+      "name": "The Highlands at Harbor Springs",
+      "stateOrRegion": "MI",
+      "subregion": "Midwest",
+      "lat": 45.4694,
+      "lon": -84.9332,
+      "elevationFt": { "base": 775, "summit": 1325 }
+    },
+    {
+      "id": "us-mi-crystal",
+      "name": "Crystal Mountain MI",
+      "stateOrRegion": "MI",
+      "subregion": "Midwest",
+      "lat": 44.5206,
+      "lon": -85.993,
+      "elevationFt": { "base": 757, "summit": 1132 }
+    },
+    {
+      "id": "us-mi-mount-bohemia",
+      "name": "Mount Bohemia",
+      "stateOrRegion": "MI",
+      "subregion": "Midwest",
+      "lat": 47.3921,
+      "lon": -88.0191,
+      "elevationFt": { "base": 565, "summit": 1465 }
+    },
+    {
+      "id": "us-wi-granite-peak",
+      "name": "Granite Peak",
+      "stateOrRegion": "WI",
+      "subregion": "Midwest",
+      "lat": 44.9296,
+      "lon": -89.6829,
+      "elevationFt": { "base": 1240, "summit": 1940 }
+    },
+    {
+      "id": "us-wi-devils-head",
+      "name": "Devil's Head Resort",
+      "stateOrRegion": "WI",
+      "subregion": "Midwest",
+      "lat": 43.4126,
+      "lon": -89.6223,
+      "elevationFt": { "base": 920, "summit": 1420 }
+    },
+    {
+      "id": "us-mn-lutsen",
+      "name": "Lutsen Mountains",
+      "stateOrRegion": "MN",
+      "subregion": "Midwest",
+      "lat": 47.6631,
+      "lon": -90.7158,
+      "elevationFt": { "base": 863, "summit": 1688 }
+    },
+    {
+      "id": "us-mn-spirit-mountain",
+      "name": "Spirit Mountain",
+      "stateOrRegion": "MN",
+      "subregion": "Midwest",
+      "lat": 46.7165,
+      "lon": -92.2169,
+      "elevationFt": { "base": 620, "summit": 1320 }
+    },
+    {
+      "id": "us-mn-afton-alps",
+      "name": "Afton Alps",
+      "stateOrRegion": "MN",
+      "subregion": "Midwest",
+      "lat": 44.8576,
+      "lon": -92.7875,
+      "elevationFt": { "base": 700, "summit": 1050 }
+    },
+    {
+      "id": "us-oh-mad-river",
+      "name": "Mad River Mountain",
+      "stateOrRegion": "OH",
+      "subregion": "Midwest",
+      "lat": 40.3144,
+      "lon": -83.6793,
+      "elevationFt": { "base": 1160, "summit": 1460 }
+    },
+    {
+      "id": "us-sd-terry-peak",
+      "name": "Terry Peak",
+      "stateOrRegion": "SD",
+      "subregion": "Midwest",
+      "lat": 44.3284,
+      "lon": -103.8351,
+      "elevationFt": { "base": 6012, "summit": 7064 }
+    },
+    {
+      "id": "us-co-vail",
+      "name": "Vail",
+      "stateOrRegion": "CO",
+      "subregion": "Rocky Mountains",
+      "lat": 39.6061,
+      "lon": -106.355,
+      "elevationFt": { "base": 8120, "summit": 11570 }
+    },
+    {
+      "id": "us-co-breckenridge",
+      "name": "Breckenridge",
+      "stateOrRegion": "CO",
+      "subregion": "Rocky Mountains",
+      "lat": 39.4804,
+      "lon": -106.0672,
+      "elevationFt": { "base": 9600, "summit": 12998 }
+    },
+    {
+      "id": "us-co-keystone",
+      "name": "Keystone",
+      "stateOrRegion": "CO",
+      "subregion": "Rocky Mountains",
+      "lat": 39.6042,
+      "lon": -105.9442,
+      "elevationFt": { "base": 9280, "summit": 12408 }
+    },
+    {
+      "id": "us-co-arapahoe-basin",
+      "name": "Arapahoe Basin",
+      "stateOrRegion": "CO",
+      "subregion": "Rocky Mountains",
+      "lat": 39.6425,
+      "lon": -105.8719,
+      "elevationFt": { "base": 10780, "summit": 13050 }
+    },
+    {
+      "id": "us-co-copper",
+      "name": "Copper Mountain",
+      "stateOrRegion": "CO",
+      "subregion": "Rocky Mountains",
+      "lat": 39.5021,
+      "lon": -106.151,
+      "elevationFt": { "base": 9712, "summit": 12313 }
+    },
+    {
+      "id": "us-co-winter-park",
+      "name": "Winter Park",
+      "stateOrRegion": "CO",
+      "subregion": "Rocky Mountains",
+      "lat": 39.8868,
+      "lon": -105.7625,
+      "elevationFt": { "base": 9000, "summit": 12060 }
+    },
+    {
+      "id": "us-co-steamboat",
+      "name": "Steamboat",
+      "stateOrRegion": "CO",
+      "subregion": "Rocky Mountains",
+      "lat": 40.4572,
+      "lon": -106.8045,
+      "elevationFt": { "base": 6900, "summit": 10568 }
+    },
+    {
+      "id": "us-co-aspen-snowmass",
+      "name": "Aspen Snowmass",
+      "stateOrRegion": "CO",
+      "subregion": "Rocky Mountains",
+      "lat": 39.2084,
+      "lon": -106.949,
+      "elevationFt": { "base": 8104, "summit": 12510 }
+    },
+    {
+      "id": "us-co-telluride",
+      "name": "Telluride",
+      "stateOrRegion": "CO",
+      "subregion": "Rocky Mountains",
+      "lat": 37.9363,
+      "lon": -107.8466,
+      "elevationFt": { "base": 8725, "summit": 13150 }
+    },
+    {
+      "id": "us-co-beaver-creek",
+      "name": "Beaver Creek",
+      "stateOrRegion": "CO",
+      "subregion": "Rocky Mountains",
+      "lat": 39.6042,
+      "lon": -106.5165,
+      "elevationFt": { "base": 8100, "summit": 11440 }
+    },
+    {
+      "id": "us-co-eldora",
+      "name": "Eldora Mountain",
+      "stateOrRegion": "CO",
+      "subregion": "Rocky Mountains",
+      "lat": 39.9372,
+      "lon": -105.5827,
+      "elevationFt": { "base": 9200, "summit": 10600 }
+    },
+    {
+      "id": "us-co-crested-butte",
+      "name": "Crested Butte",
+      "stateOrRegion": "CO",
+      "subregion": "Rocky Mountains",
+      "lat": 38.8997,
+      "lon": -106.9658,
+      "elevationFt": { "base": 9375, "summit": 12162 }
+    },
+    {
+      "id": "us-ut-park-city",
+      "name": "Park City Mountain",
+      "stateOrRegion": "UT",
+      "subregion": "Rocky Mountains",
+      "lat": 40.6514,
+      "lon": -111.508,
+      "elevationFt": { "base": 6800, "summit": 10026 }
+    },
+    {
+      "id": "us-ut-deer-valley",
+      "name": "Deer Valley",
+      "stateOrRegion": "UT",
+      "subregion": "Rocky Mountains",
+      "lat": 40.6374,
+      "lon": -111.4783,
+      "elevationFt": { "base": 6570, "summit": 9570 }
+    },
+    {
+      "id": "us-ut-alta",
+      "name": "Alta Ski Area",
+      "stateOrRegion": "UT",
+      "subregion": "Rocky Mountains",
+      "lat": 40.5884,
+      "lon": -111.6386,
+      "elevationFt": { "base": 8530, "summit": 11068 }
+    },
+    {
+      "id": "us-ut-snowbird",
+      "name": "Snowbird",
+      "stateOrRegion": "UT",
+      "subregion": "Rocky Mountains",
+      "lat": 40.583,
+      "lon": -111.6563,
+      "elevationFt": { "base": 7760, "summit": 11000 }
+    },
+    {
+      "id": "us-ut-snowbasin",
+      "name": "Snowbasin",
+      "stateOrRegion": "UT",
+      "subregion": "Rocky Mountains",
+      "lat": 41.216,
+      "lon": -111.8569,
+      "elevationFt": { "base": 6450, "summit": 9350 }
+    },
+    {
+      "id": "us-wy-jackson-hole",
+      "name": "Jackson Hole",
+      "stateOrRegion": "WY",
+      "subregion": "Rocky Mountains",
+      "lat": 43.5828,
+      "lon": -110.822,
+      "elevationFt": { "base": 6311, "summit": 10450 }
+    },
+    {
+      "id": "us-wy-grand-targhee",
+      "name": "Grand Targhee",
+      "stateOrRegion": "WY",
+      "subregion": "Rocky Mountains",
+      "lat": 43.7886,
+      "lon": -110.9585,
+      "elevationFt": { "base": 7851, "summit": 9920 }
+    },
+    {
+      "id": "us-mt-big-sky",
+      "name": "Big Sky Resort",
+      "stateOrRegion": "MT",
+      "subregion": "Rocky Mountains",
+      "lat": 45.2847,
+      "lon": -111.4013,
+      "elevationFt": { "base": 6800, "summit": 11166 }
+    },
+    {
+      "id": "us-mt-whitefish",
+      "name": "Whitefish Mountain Resort",
+      "stateOrRegion": "MT",
+      "subregion": "Rocky Mountains",
+      "lat": 48.4834,
+      "lon": -114.3558,
+      "elevationFt": { "base": 4464, "summit": 6817 }
+    },
+    {
+      "id": "us-id-sun-valley",
+      "name": "Sun Valley",
+      "stateOrRegion": "ID",
+      "subregion": "Rocky Mountains",
+      "lat": 43.6976,
+      "lon": -114.3516,
+      "elevationFt": { "base": 5750, "summit": 9150 }
+    },
+    {
+      "id": "us-nm-taos",
+      "name": "Taos Ski Valley",
+      "stateOrRegion": "NM",
+      "subregion": "Rocky Mountains",
+      "lat": 36.596,
+      "lon": -105.4545,
+      "elevationFt": { "base": 9200, "summit": 12481 }
+    },
+    {
+      "id": "us-az-snowbowl",
+      "name": "Arizona Snowbowl",
+      "stateOrRegion": "AZ",
+      "subregion": "Rocky Mountains",
+      "lat": 35.3302,
+      "lon": -111.7106,
+      "elevationFt": { "base": 9200, "summit": 11500 }
+    },
+    {
+      "id": "us-ca-palisades-tahoe",
+      "name": "Palisades Tahoe",
+      "stateOrRegion": "CA",
+      "subregion": "West Coast & Sierra",
+      "lat": 39.1969,
+      "lon": -120.2357,
+      "elevationFt": { "base": 6200, "summit": 9050 }
+    },
+    {
+      "id": "us-ca-mammoth",
+      "name": "Mammoth Mountain",
+      "stateOrRegion": "CA",
+      "subregion": "West Coast & Sierra",
+      "lat": 37.6308,
+      "lon": -119.0326,
+      "elevationFt": { "base": 7953, "summit": 11053 }
+    },
+    {
+      "id": "us-ca-heavenly",
+      "name": "Heavenly",
+      "stateOrRegion": "CA/NV",
+      "subregion": "West Coast & Sierra",
+      "lat": 38.9353,
+      "lon": -119.94,
+      "elevationFt": { "base": 6540, "summit": 10067 }
+    },
+    {
+      "id": "us-ca-northstar",
+      "name": "Northstar California",
+      "stateOrRegion": "CA",
+      "subregion": "West Coast & Sierra",
+      "lat": 39.2746,
+      "lon": -120.1211,
+      "elevationFt": { "base": 6330, "summit": 8610 }
+    },
+    {
+      "id": "us-ca-kirkwood",
+      "name": "Kirkwood",
+      "stateOrRegion": "CA",
+      "subregion": "West Coast & Sierra",
+      "lat": 38.6848,
+      "lon": -120.0652,
+      "elevationFt": { "base": 7800, "summit": 9800 }
+    },
+    {
+      "id": "us-ca-big-bear",
+      "name": "Bear Mountain",
+      "stateOrRegion": "CA",
+      "subregion": "West Coast & Sierra",
+      "lat": 34.2275,
+      "lon": -116.8608,
+      "elevationFt": { "base": 7140, "summit": 8805 }
+    },
+    {
+      "id": "us-nv-mt-rose",
+      "name": "Mt. Rose Ski Tahoe",
+      "stateOrRegion": "NV",
+      "subregion": "West Coast & Sierra",
+      "lat": 39.3149,
+      "lon": -119.8811,
+      "elevationFt": { "base": 8260, "summit": 9700 }
+    },
+    {
+      "id": "us-wa-crystal",
+      "name": "Crystal Mountain WA",
+      "stateOrRegion": "WA",
+      "subregion": "Pacific Northwest & Alaska",
+      "lat": 46.9355,
+      "lon": -121.4748,
+      "elevationFt": { "base": 4400, "summit": 7012 }
+    },
+    {
+      "id": "us-wa-stevens-pass",
+      "name": "Stevens Pass",
+      "stateOrRegion": "WA",
+      "subregion": "Pacific Northwest & Alaska",
+      "lat": 47.7448,
+      "lon": -121.089,
+      "elevationFt": { "base": 4061, "summit": 5845 }
+    },
+    {
+      "id": "us-wa-snoqualmie",
+      "name": "Summit at Snoqualmie",
+      "stateOrRegion": "WA",
+      "subregion": "Pacific Northwest & Alaska",
+      "lat": 47.4204,
+      "lon": -121.4137,
+      "elevationFt": { "base": 2610, "summit": 5420 }
+    },
+    {
+      "id": "us-wa-mt-baker",
+      "name": "Mt. Baker",
+      "stateOrRegion": "WA",
+      "subregion": "Pacific Northwest & Alaska",
+      "lat": 48.857,
+      "lon": -121.6695,
+      "elevationFt": { "base": 3500, "summit": 5089 }
+    },
+    {
+      "id": "us-or-mt-bachelor",
+      "name": "Mt. Bachelor",
+      "stateOrRegion": "OR",
+      "subregion": "Pacific Northwest & Alaska",
+      "lat": 43.9792,
+      "lon": -121.6886,
+      "elevationFt": { "base": 5700, "summit": 9065 }
+    },
+    {
+      "id": "us-or-timberline",
+      "name": "Timberline Lodge",
+      "stateOrRegion": "OR",
+      "subregion": "Pacific Northwest & Alaska",
+      "lat": 45.3311,
+      "lon": -121.711,
+      "elevationFt": { "base": 4540, "summit": 8540 }
+    },
+    {
+      "id": "us-or-mt-hood-meadows",
+      "name": "Mt. Hood Meadows",
+      "stateOrRegion": "OR",
+      "subregion": "Pacific Northwest & Alaska",
+      "lat": 45.3318,
+      "lon": -121.6647,
+      "elevationFt": { "base": 4523, "summit": 7300 }
+    },
+    {
+      "id": "us-ak-alyeska",
+      "name": "Alyeska Resort",
+      "stateOrRegion": "AK",
+      "subregion": "Pacific Northwest & Alaska",
+      "lat": 60.9706,
+      "lon": -149.0982,
+      "elevationFt": { "base": 250, "summit": 2750 }
+    }
+  ]
+}

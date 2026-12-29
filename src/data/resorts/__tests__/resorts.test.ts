@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import {
+  findNearestResorts,
+  getAllResorts,
+  getPacks,
+  getResortElevationMeters,
+  getSubregions,
+  haversineKm,
+  validateResortPack,
+} from '../index';
+
+describe('modular resort registry', () => {
+  it('loads the US pack with valid, uniquely identified resorts across all 6 subregions', () => {
+    const packs = getPacks();
+    expect(packs.length).toBeGreaterThanOrEqual(1);
+    expect(packs[0].packId).toBe('us');
+
+    const resorts = getAllResorts('us');
+    expect(resorts.length).toBeGreaterThanOrEqual(80);
+
+    const ids = new Set<string>();
+    for (const r of resorts) {
+      expect(ids.has(r.id)).toBe(false);
+      ids.add(r.id);
+      expect(r.lat).toBeGreaterThanOrEqual(-90);
+      expect(r.lat).toBeLessThanOrEqual(90);
+      expect(r.lon).toBeGreaterThanOrEqual(-180);
+      expect(r.lon).toBeLessThanOrEqual(180);
+      expect(r.elevationFt.summit).toBeGreaterThanOrEqual(r.elevationFt.base);
+      expect(getResortElevationMeters(r, 'mid')).toBeGreaterThanOrEqual(
+        getResortElevationMeters(r, 'base'),
+      );
+      expect(getResortElevationMeters(r, 'summit')).toBeGreaterThanOrEqual(
+        getResortElevationMeters(r, 'mid'),
+      );
+    }
+
+    const subregions = getSubregions('us');
+    expect(subregions).toContain('Northeast');
+    expect(subregions).toContain('Mid-Atlantic & Southeast');
+    expect(subregions).toContain('Midwest');
+    expect(subregions).toContain('Rocky Mountains');
+    expect(subregions).toContain('West Coast & Sierra');
+    expect(subregions).toContain('Pacific Northwest & Alaska');
+  });
+
+  it('computes accurate Haversine distances and ranks nearest resorts properly', () => {
+    // Denver, CO -> Vail/Breckenridge corridor (~100-110 km)
+    const dist = haversineKm(39.7392, -104.9903, 39.4804, -106.0672);
+    expect(dist).toBeGreaterThan(90);
+    expect(dist).toBeLessThan(105);
+
+    const fromDenver = findNearestResorts(39.7392, -104.9903, 3);
+    expect(fromDenver).toHaveLength(3);
+    expect(fromDenver[0].distanceKm).toBeLessThanOrEqual(fromDenver[1].distanceKm);
+    expect(fromDenver[1].distanceKm).toBeLessThanOrEqual(fromDenver[2].distanceKm);
+    expect(['Eldora Mountain', 'Winter Park', 'Arapahoe Basin']).toContain(
+      fromDenver[0].resort.name,
+    );
+
+    const fromBurlingtonVt = findNearestResorts(44.4759, -73.2121, 3);
+    expect(['Stowe Mountain Resort', "Smugglers' Notch", 'Sugarbush']).toContain(
+      fromBurlingtonVt[0].resort.name,
+    );
+
+    const fromCharlotteNc = findNearestResorts(35.2271, -80.8431, 3);
+    expect(['Appalachian Ski Mtn.', 'Sugar Mountain', 'Beech Mountain']).toContain(
+      fromCharlotteNc[0].resort.name,
+    );
+  });
+
+  it('rejects malformed resort packs via validateResortPack', () => {
+    expect(() => validateResortPack(null)).toThrow();
+    expect(() =>
+      validateResortPack({
+        packId: 'bad',
+        country: 'XX',
+        label: 'Bad Pack',
+        resorts: [
+          {
+            id: 'x-1',
+            name: 'Invalid Elevation',
+            stateOrRegion: 'XX',
+            subregion: 'Test',
+            lat: 40,
+            lon: -100,
+            elevationFt: { base: 5000, summit: 3000 },
+          },
+        ],
+      }),
+    ).toThrow(/elevationFt/);
+  });
+});
