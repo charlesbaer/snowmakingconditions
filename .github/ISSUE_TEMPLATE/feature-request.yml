@@ -1,0 +1,28 @@
+name: Feature Request
+description: Suggest an improvement to the chart, forecast, or resort controls
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature summary
+      description: Describe the change or improvement you would like.
+    validations:
+      required: true
+
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Why is this useful?
+      description: What problem does it solve or what workflow does it improve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Proposed behavior & acceptance criteria
+      description: Optional details on UI, edge cases, or how we should verify it works.
+    validations:
+      required: false

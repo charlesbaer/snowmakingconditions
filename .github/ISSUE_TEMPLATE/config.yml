@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Live Snowmaking Conditions App
+    url: https://charlesbaer.github.io/snowmakingconditions/
+    about: View the current wet-bulb snowmaking chart and live US resort conditions.

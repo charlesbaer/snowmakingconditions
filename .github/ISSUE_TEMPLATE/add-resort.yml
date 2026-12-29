@@ -1,0 +1,97 @@
+name: Add a Ski Resort
+description: Request adding a new ski resort or regional resort pack
+title: "[Resort]: "
+labels: ["enhancement", "add-resort"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submit details for a ski resort to add to `src/data/resorts/packs/`.
+        Check the live app first to confirm the resort is not already listed.
+
+  - type: input
+    id: resort-name
+    attributes:
+      label: Resort Name
+      placeholder: "e.g., Killington"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: country-pack
+    attributes:
+      label: Country / Pack
+      options:
+        - United States (us.json)
+        - Canada (new pack)
+        - Europe (new pack)
+        - Japan (new pack)
+        - Other (specify in notes)
+    validations:
+      required: true
+
+  - type: input
+    id: state-region
+    attributes:
+      label: State / Province / Region
+      description: Short code or region name (e.g., VT, CO, BC)
+      placeholder: "e.g., VT"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: subregion
+    attributes:
+      label: Subregion
+      options:
+        - Northeast
+        - Mid-Atlantic & Southeast
+        - Midwest
+        - Rocky Mountains
+        - West Coast & Sierra
+        - Pacific Northwest & Alaska
+        - Other / International (specify in notes)
+    validations:
+      required: true
+
+  - type: input
+    id: latitude
+    attributes:
+      label: Latitude (decimal degrees, WGS84)
+      placeholder: "e.g., 43.6045"
+    validations:
+      required: true
+
+  - type: input
+    id: longitude
+    attributes:
+      label: Longitude (decimal degrees, WGS84)
+      placeholder: "e.g., -72.8201"
+    validations:
+      required: true
+
+  - type: input
+    id: elevation-base
+    attributes:
+      label: Base Elevation (feet)
+      placeholder: "e.g., 1165"
+    validations:
+      required: true
+
+  - type: input
+    id: elevation-summit
+    attributes:
+      label: Summit Elevation (feet)
+      description: Must be greater than or equal to base elevation.
+      placeholder: "e.g., 4241"
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes or Source Link
+      description: Optional short note (max 280 chars in catalog) or link verifying coordinates/elevation.
+      placeholder: "Optional source URL or snowmaking note"
+    validations:
+      required: false
