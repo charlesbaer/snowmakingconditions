@@ -9,6 +9,8 @@ import {
   computeWetBulbC,
 } from './psychrometrics';
 
+export const HIGH_WIND_THRESHOLD_KMH = 40; // ~25 mph
+
 export interface WeatherCurrent {
   tempC: number;
   rh: number;
@@ -23,12 +25,28 @@ export interface WeatherCurrent {
 
 export interface WeatherHourlyPoint {
   time: string;
+  dateKey: string;
   offsetHours: number;
   tempC: number;
   rh: number;
   wetBulbC: number;
   windKmh: number;
+  weatherCode: number;
+  weatherLabel: string;
   assessment: SnowmakingAssessment;
+}
+
+export interface DailySnowmakingForecast {
+  dateKey: string;
+  isToday: boolean;
+  totalHours: number;
+  viableHours: number;
+  optimalHours: number;
+  minWetBulbC: number;
+  maxWetBulbC: number;
+  bestHour: WeatherHourlyPoint;
+  firstOffsetHours: number;
+  bestAssessment: SnowmakingAssessment;
 }
 
 export interface WeatherSummary {
@@ -46,6 +64,7 @@ export interface ResortWeather {
   fetchedAtMs: number;
   current: WeatherCurrent;
   hourly: WeatherHourlyPoint[];
+  daily: DailySnowmakingForecast[];
   summary: WeatherSummary;
 }
 
@@ -64,11 +83,12 @@ interface OpenMeteoResponse {
     temperature_2m: number[];
     relative_humidity_2m: number[];
     wind_speed_10m: number[];
+    weather_code?: number[];
   };
 }
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const HIGH_WIND_THRESHOLD_KMH = 40; // ~25 mph
+const MAX_FORECAST_POINTS = 169; // 0..168 (Now through +7 days)
 
 const weatherCache = new Map<string, ResortWeather>();
 
@@ -111,6 +131,70 @@ export function clearWeatherCache(): void {
   weatherCache.clear();
 }
 
+/**
+ * Group an ordered hourly forecast timeline into calendar-day snowmaking summaries.
+ * Assumes `hourly` starts at the current local hour (index 0 defines "Today").
+ */
+export function buildDailyForecasts(
+  hourly: WeatherHourlyPoint[],
+  maxDays = 7,
+): DailySnowmakingForecast[] {
+  if (hourly.length === 0 || maxDays <= 0) {
+    return [];
+  }
+
+  const todayKey = hourly[0].dateKey;
+  const groups = new Map<string, WeatherHourlyPoint[]>();
+
+  for (const pt of hourly) {
+    let bucket = groups.get(pt.dateKey);
+    if (!bucket) {
+      if (groups.size >= maxDays) {
+        break;
+      }
+      bucket = [];
+      groups.set(pt.dateKey, bucket);
+    }
+    bucket.push(pt);
+  }
+
+  const days: DailySnowmakingForecast[] = [];
+  for (const [dateKey, points] of groups) {
+    let viableHours = 0;
+    let optimalHours = 0;
+    let minWetBulbC = points[0].wetBulbC;
+    let maxWetBulbC = points[0].wetBulbC;
+    let bestHour = points[0];
+
+    for (const pt of points) {
+      if (pt.assessment.viable) viableHours += 1;
+      if (pt.assessment.id === 'optimal') optimalHours += 1;
+      if (pt.wetBulbC < minWetBulbC) {
+        minWetBulbC = pt.wetBulbC;
+        bestHour = pt;
+      }
+      if (pt.wetBulbC > maxWetBulbC) {
+        maxWetBulbC = pt.wetBulbC;
+      }
+    }
+
+    days.push({
+      dateKey,
+      isToday: dateKey === todayKey,
+      totalHours: points.length,
+      viableHours,
+      optimalHours,
+      minWetBulbC,
+      maxWetBulbC,
+      bestHour,
+      firstOffsetHours: points[0].offsetHours,
+      bestAssessment: classifySnowmaking(minWetBulbC),
+    });
+  }
+
+  return days;
+}
+
 export async function fetchResortWeather(
   resort: Resort,
   band: ElevationBand,
@@ -137,9 +221,9 @@ export async function fetchResortWeather(
   );
   url.searchParams.set(
     'hourly',
-    'temperature_2m,relative_humidity_2m,wind_speed_10m',
+    'temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code',
   );
-  url.searchParams.set('forecast_hours', '24');
+  url.searchParams.set('forecast_days', '8');
   url.searchParams.set('timezone', 'auto');
   url.searchParams.set('temperature_unit', 'celsius');
   url.searchParams.set('wind_speed_unit', 'kmh');
@@ -175,6 +259,7 @@ export async function fetchResortWeather(
   const hourlyTemps = data.hourly?.temperature_2m ?? [];
   const hourlyRhs = data.hourly?.relative_humidity_2m ?? [];
   const hourlyWinds = data.hourly?.wind_speed_10m ?? [];
+  const hourlyCodes = data.hourly?.weather_code ?? [];
   const count = Math.min(
     hourlyTimes.length,
     hourlyTemps.length,
@@ -182,41 +267,66 @@ export async function fetchResortWeather(
     hourlyWinds.length,
   );
 
+  // Anchor the timeline at the current local hour from Open-Meteo
+  const currentHourPrefix = data.current.time.slice(0, 13);
+  let startIdx = hourlyTimes.findIndex((t, idx) => idx < count && t.startsWith(currentHourPrefix));
+  if (startIdx < 0) {
+    startIdx = hourlyTimes.findIndex((t, idx) => idx < count && t >= data.current!.time);
+  }
+  if (startIdx < 0) {
+    startIdx = 0;
+  }
+
   const hourly: WeatherHourlyPoint[] = [];
-  for (let i = 0; i < count; i++) {
+  for (let i = startIdx; i < count && hourly.length < MAX_FORECAST_POINTS; i++) {
     const tempC = hourlyTemps[i];
-    const rh = Math.max(0, Math.min(100, hourlyRhs[i]));
+    const rhRaw = hourlyRhs[i];
     const windKmh = hourlyWinds[i];
     if (
       typeof tempC !== 'number' ||
       !Number.isFinite(tempC) ||
-      typeof rh !== 'number' ||
-      !Number.isFinite(rh)
+      typeof rhRaw !== 'number' ||
+      !Number.isFinite(rhRaw)
     ) {
       continue;
     }
+    const rh = Math.max(0, Math.min(100, rhRaw));
     const wetBulbC = computeWetBulbC(tempC, rh, elevationMeters);
+    const time = hourlyTimes[i];
+    const dateKey = time.slice(0, 10);
+    const weatherCode =
+      typeof hourlyCodes[i] === 'number' && Number.isFinite(hourlyCodes[i])
+        ? hourlyCodes[i]
+        : -1;
+
     hourly.push({
-      time: hourlyTimes[i],
-      offsetHours: i,
+      time,
+      dateKey,
+      offsetHours: hourly.length,
       tempC,
       rh,
       wetBulbC,
       windKmh: typeof windKmh === 'number' && Number.isFinite(windKmh) ? windKmh : 0,
+      weatherCode,
+      weatherLabel: getWeatherCodeLabel(weatherCode),
       assessment: classifySnowmaking(wetBulbC),
     });
   }
 
-  const viableHoursCount = hourly.filter((pt) => pt.assessment.viable).length;
-  const optimalHoursCount = hourly.filter((pt) => pt.assessment.id === 'optimal').length;
+  const daily = buildDailyForecasts(hourly, 7);
+
+  // 24-hour near-term summary retained for reference/compatibility
+  const first24 = hourly.slice(0, 24);
+  const viableHoursCount = first24.filter((pt) => pt.assessment.viable).length;
+  const optimalHoursCount = first24.filter((pt) => pt.assessment.id === 'optimal').length;
   let bestHour: WeatherHourlyPoint | null = null;
-  for (const pt of hourly) {
+  for (const pt of first24) {
     if (!bestHour || pt.wetBulbC < bestHour.wetBulbC) {
       bestHour = pt;
     }
   }
   const nextWindowStart = !currentAssessment.viable
-    ? hourly.find((pt) => pt.assessment.viable) ?? null
+    ? first24.find((pt) => pt.assessment.viable) ?? null
     : null;
 
   const result: ResortWeather = {
@@ -236,6 +346,7 @@ export async function fetchResortWeather(
       timezone: data.timezone ?? 'UTC',
     },
     hourly,
+    daily,
     summary: {
       viableHoursCount,
       optimalHoursCount,

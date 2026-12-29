@@ -24,6 +24,7 @@ export interface ChartState {
   current: ChartPoint | null;
   hourly: WeatherHourlyPoint[];
   showForecast: boolean;
+  activeOffsetHours: number;
   pinned: ChartPoint | null;
   hover: ChartPoint | null;
 }
@@ -639,6 +640,68 @@ export class SnowmakingChart {
     yTitle.textContent = 'Relative Humidity (%)';
   }
 
+  private computeCalloutLayout(): {
+    tempC: number;
+    rh: number;
+    wetBulbC: number;
+    assessment: ReturnType<typeof classifySnowmaking>;
+    cx: number;
+    cy: number;
+    bx: number;
+    by: number;
+    badgeWidth: number;
+    badgeHeight: number;
+    labelText: string;
+  } | null {
+    if (!this.state.current) return null;
+
+    const { tempC, rh } = this.state.current;
+    const wetBulbC = computeWetBulbC(tempC, rh, this.state.elevationMeters);
+    const assessment = classifySnowmaking(wetBulbC);
+    const clampedLow = tempC < this.bounds.minTempC;
+    const clampedHigh = tempC > this.bounds.maxTempC;
+    const displayTempC = clampedLow
+      ? this.bounds.minTempC
+      : clampedHigh
+        ? this.bounds.maxTempC
+        : tempC;
+    const cx = this.xScale(displayTempC);
+    const cy = this.yScale(rh);
+
+    const offPrefix = clampedLow ? '← ' : '';
+    const offSuffix = clampedHigh ? ' →' : '';
+    const baseName = this.state.resortLabel ?? 'Current';
+    const shortName = baseName.length > 20 ? `${baseName.slice(0, 18)}…` : baseName;
+    const offsetTag =
+      this.state.activeOffsetHours > 0 ? ` (+${this.state.activeOffsetHours}h)` : '';
+    const labelText = `${offPrefix}${shortName}${offsetTag} · ${formatTempShort(tempC, this.state.units)} / ${Math.round(rh)}%${offSuffix}`;
+
+    const badgeWidth = Math.max(136, labelText.length * 7.1 + 22);
+    const badgeHeight = 28;
+    const preferLeft = cx > MARGIN.left + PLOT_W * 0.56;
+    const preferBelow = cy < MARGIN.top + 48;
+
+    let bx = preferLeft ? cx - badgeWidth - 14 : cx + 14;
+    let by = preferBelow ? cy + 12 : cy - badgeHeight - 10;
+
+    bx = Math.max(MARGIN.left + 4, Math.min(MARGIN.left + PLOT_W - badgeWidth - 4, bx));
+    by = Math.max(MARGIN.top + 4, Math.min(MARGIN.top + PLOT_H - badgeHeight - 4, by));
+
+    return {
+      tempC,
+      rh,
+      wetBulbC,
+      assessment,
+      cx,
+      cy,
+      bx,
+      by,
+      badgeWidth,
+      badgeHeight,
+      labelText,
+    };
+  }
+
   private renderForecast(): void {
     this.forecastLayer.innerHTML = '';
     if (!this.state.showForecast || this.state.hourly.length < 2) {
@@ -646,6 +709,7 @@ export class SnowmakingChart {
     }
 
     const pts = this.state.hourly;
+    const baseOffset = pts[0].offsetHours;
     const d = pts
       .map((pt, i) => {
         const clampedX = Math.max(
@@ -658,36 +722,43 @@ export class SnowmakingChart {
 
     el('path', { d, class: 'chart-forecast-path' }, this.forecastLayer);
 
-    const keyOffsets = new Set([3, 6, 12, 18, 23]);
+    const keyRelativeOffsets = new Set([12, 24, 48, 72]);
     const placedLabels: Array<{ x: number; y: number }> = [];
-    if (this.state.current) {
-      const clampedCurrent = Math.max(
-        this.bounds.minTempC,
-        Math.min(this.bounds.maxTempC, this.state.current.tempC),
-      );
-      placedLabels.push({
-        x: this.xScale(clampedCurrent),
-        y: this.yScale(this.state.current.rh),
-      });
+    const callout = this.computeCalloutLayout();
+    if (callout) {
+      placedLabels.push({ x: callout.cx, y: callout.cy });
     }
+
+    const hitsCallout = (lx: number, ly: number): boolean => {
+      if (!callout) return false;
+      const padX = 20;
+      const padY = 10;
+      return (
+        lx >= callout.bx - padX &&
+        lx <= callout.bx + callout.badgeWidth + padX &&
+        ly >= callout.by - padY &&
+        ly <= callout.by + callout.badgeHeight + padY + 6
+      );
+    };
 
     for (const pt of pts) {
       if (pt.tempC < this.bounds.minTempC || pt.tempC > this.bounds.maxTempC) continue;
       const cx = this.xScale(pt.tempC);
       const cy = this.yScale(pt.rh);
+      const rel = pt.offsetHours - baseOffset;
 
-      if (keyOffsets.has(pt.offsetHours)) {
+      if (keyRelativeOffsets.has(rel)) {
         el(
           'circle',
-          { cx, cy, r: 3.5, class: 'chart-forecast-dot' },
+          { cx, cy, r: 3.6, class: 'chart-forecast-dot' },
           this.forecastLayer,
         );
 
-        const ly = cy < MARGIN.top + 24 ? cy + 16 : cy - 8;
-        const collides = placedLabels.some(
-          (prev) => Math.hypot(prev.x - cx, prev.y - ly) < 32,
+        const ly = cy < MARGIN.top + 24 ? cy + 16 : cy - 9;
+        const collidesLabel = placedLabels.some(
+          (prev) => Math.hypot(prev.x - cx, prev.y - ly) < 34,
         );
-        if (!collides) {
+        if (!collidesLabel && !hitsCallout(cx, ly)) {
           placedLabels.push({ x: cx, y: ly });
           const hourLabel = el(
             'text',
@@ -699,12 +770,12 @@ export class SnowmakingChart {
             },
             this.forecastLayer,
           );
-          hourLabel.textContent = `+${pt.offsetHours}h`;
+          hourLabel.textContent = `+${rel}h`;
         }
-      } else {
+      } else if (rel % 3 === 0) {
         el(
           'circle',
-          { cx, cy, r: 1.8, class: 'chart-forecast-dot-minor' },
+          { cx, cy, r: 1.7, class: 'chart-forecast-dot-minor' },
           this.forecastLayer,
         );
       }
@@ -733,43 +804,15 @@ export class SnowmakingChart {
       }
     }
 
-    // Current resort marker
-    if (!this.state.current) return;
+    const layout = this.computeCalloutLayout();
+    if (!layout) return;
 
-    const { tempC, rh } = this.state.current;
-    const wetBulbC = computeWetBulbC(tempC, rh, this.state.elevationMeters);
-    const assessment = classifySnowmaking(wetBulbC);
-    const clampedLow = tempC < this.bounds.minTempC;
-    const clampedHigh = tempC > this.bounds.maxTempC;
-    const displayTempC = clampedLow
-      ? this.bounds.minTempC
-      : clampedHigh
-        ? this.bounds.maxTempC
-        : tempC;
-    const cx = this.xScale(displayTempC);
-    const cy = this.yScale(rh);
+    const { tempC, rh, wetBulbC, assessment, cx, cy, bx, by, badgeWidth, badgeHeight, labelText } =
+      layout;
 
     // Marker halo + dot
     el('circle', { cx, cy, r: 16, class: `chart-marker-halo zone-${assessment.id}` }, this.markerLayer);
     el('circle', { cx, cy, r: 7.5, class: `chart-marker-dot zone-${assessment.id}` }, this.markerLayer);
-
-    // Callout badge with auto-flipping anchor to prevent SVG border clipping
-    const offPrefix = clampedLow ? '← ' : '';
-    const offSuffix = clampedHigh ? ' →' : '';
-    const baseName = this.state.resortLabel ?? 'Current';
-    const shortName = baseName.length > 22 ? `${baseName.slice(0, 20)}…` : baseName;
-    const labelText = `${offPrefix}${shortName} · ${formatTempShort(tempC, this.state.units)} / ${Math.round(rh)}%${offSuffix}`;
-
-    const badgeWidth = Math.max(130, labelText.length * 7.2 + 22);
-    const badgeHeight = 28;
-    const preferLeft = cx > MARGIN.left + PLOT_W * 0.56;
-    const preferBelow = cy < MARGIN.top + 48;
-
-    let bx = preferLeft ? cx - badgeWidth - 14 : cx + 14;
-    let by = preferBelow ? cy + 12 : cy - badgeHeight - 10;
-
-    bx = Math.max(MARGIN.left + 4, Math.min(MARGIN.left + PLOT_W - badgeWidth - 4, bx));
-    by = Math.max(MARGIN.top + 4, Math.min(MARGIN.top + PLOT_H - badgeHeight - 4, by));
 
     const badgeGroup = el('g', { class: 'chart-callout' }, this.markerLayer);
     el(
@@ -797,7 +840,11 @@ export class SnowmakingChart {
     textEl.textContent = labelText;
 
     // Update accessible SVG summary
-    const aria = `${this.state.resortLabel ?? 'Resort'} current conditions: ${formatTemp(tempC, this.state.units)}, ${Math.round(rh)}% relative humidity, wet-bulb ${formatTemp(wetBulbC, this.state.units)}. Status: ${assessment.label}.`;
+    const timeContext =
+      this.state.activeOffsetHours > 0
+        ? `forecast +${this.state.activeOffsetHours} hours`
+        : 'current conditions';
+    const aria = `${this.state.resortLabel ?? 'Resort'} ${timeContext}: ${formatTemp(tempC, this.state.units)}, ${Math.round(rh)}% relative humidity, wet-bulb ${formatTemp(wetBulbC, this.state.units)}. Status: ${assessment.label}.`;
     this.svg.setAttribute('aria-label', aria);
     this.titleEl.textContent = aria;
   }

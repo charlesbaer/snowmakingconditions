@@ -14,6 +14,7 @@ import {
 } from './data/resorts';
 import { type ChartPoint, SnowmakingChart } from './components/SnowmakingChart';
 import {
+  type SnowmakingAssessment,
   type UnitSystem,
   ZONE_THRESHOLDS_C,
   classifySnowmaking,
@@ -21,9 +22,14 @@ import {
   formatDistance,
   formatElevation,
   formatTemp,
+  formatTempShort,
   formatWind,
 } from './lib/psychrometrics';
-import { type ResortWeather, fetchResortWeather } from './lib/weather';
+import {
+  HIGH_WIND_THRESHOLD_KMH,
+  type ResortWeather,
+  fetchResortWeather,
+} from './lib/weather';
 
 type ThemePreference = 'auto' | 'light' | 'dark';
 
@@ -44,6 +50,7 @@ interface AppState {
   theme: ThemePreference;
   band: ElevationBand;
   showForecast: boolean;
+  sliderOffset: number;
   weather: ResortWeather | null;
   weatherLoading: boolean;
   weatherError: string | null;
@@ -51,6 +58,20 @@ interface AppState {
   nearest: NearestResortResult[];
   hoverPoint: ChartPoint | null;
   pinnedPoint: ChartPoint | null;
+}
+
+interface ActiveWeatherPoint {
+  isLive: boolean;
+  tempC: number;
+  rh: number;
+  wetBulbC: number;
+  windKmh: number;
+  weatherLabel: string;
+  assessment: SnowmakingAssessment;
+  time: string;
+  dateKey: string;
+  offsetHours: number;
+  timezone: string;
 }
 
 function readStorage(key: string): string | null {
@@ -92,6 +113,10 @@ const dom = {
   bandMid: mustEl<HTMLInputElement>('band-mid'),
   bandSummit: mustEl<HTMLInputElement>('band-summit'),
   forecastToggle: mustEl<HTMLInputElement>('forecast-toggle'),
+  forecastSlider: mustEl<HTMLInputElement>('forecast-slider'),
+  sliderReadout: mustEl<HTMLOutputElement>('slider-readout'),
+  resetNowBtn: mustEl<HTMLButtonElement>('reset-now-btn'),
+  sliderDateTicks: mustEl<HTMLElement>('slider-date-ticks'),
   refreshBtn: mustEl<HTMLButtonElement>('refresh-btn'),
   retryBtn: mustEl<HTMLButtonElement>('retry-btn'),
   weatherError: mustEl<HTMLElement>('weather-error'),
@@ -113,8 +138,7 @@ const dom = {
   metricWind: mustEl<HTMLElement>('metric-wind'),
   observationNote: mustEl<HTMLElement>('observation-note'),
   windAdvisory: mustEl<HTMLElement>('wind-advisory'),
-  windowStat: mustEl<HTMLElement>('window-stat'),
-  windowDetail: mustEl<HTMLElement>('window-detail'),
+  dailyForecastList: mustEl<HTMLUListElement>('daily-forecast-list'),
   nearbySection: mustEl<HTMLElement>('nearby-section'),
   nearbyChips: mustEl<HTMLElement>('nearby-chips'),
   referenceCaption: mustEl<HTMLElement>('reference-caption'),
@@ -149,6 +173,7 @@ const state: AppState = {
   theme: savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'auto',
   band: savedBand === 'base' || savedBand === 'summit' ? savedBand : 'mid',
   showForecast: savedForecast !== 'false',
+  sliderOffset: 0,
   weather: null,
   weatherLoading: false,
   weatherError: null,
@@ -372,6 +397,29 @@ function renderReferenceTable(): void {
   }
 }
 
+const weekdayFormatter = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  timeZone: 'UTC',
+});
+const shortDateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+function parseDateKeyUtc(dateKey: string): Date {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return new Date(Date.UTC(year, (month || 1) - 1, day || 1, 12));
+}
+
+function formatShortDate(dateKey: string): string {
+  return shortDateFormatter.format(parseDateKeyUtc(dateKey));
+}
+
+function formatWeekday(dateKey: string): string {
+  return weekdayFormatter.format(parseDateKeyUtc(dateKey));
+}
+
 function formatHourClock(isoLocal: string): string {
   // Open-Meteo returns YYYY-MM-DDTHH:MM in resort's local timezone when timezone=auto
   const parts = isoLocal.split('T');
@@ -383,6 +431,191 @@ function formatHourClock(isoLocal: string): string {
   const suffix = h >= 12 ? 'PM' : 'AM';
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
+function formatFullDateTime(isoLocal: string, isToday: boolean): string {
+  const dateKey = isoLocal.slice(0, 10);
+  const dayLabel = isToday ? 'Today' : formatWeekday(dateKey);
+  return `${dayLabel}, ${formatShortDate(dateKey)} · ${formatHourClock(isoLocal)}`;
+}
+
+function getActivePoint(): ActiveWeatherPoint | null {
+  if (!state.weather) return null;
+  const { current, hourly } = state.weather;
+  const maxOffset = Math.max(0, hourly.length - 1);
+  const clampedOffset = Math.max(0, Math.min(state.sliderOffset, maxOffset));
+
+  if (clampedOffset === 0 || hourly.length === 0) {
+    return {
+      isLive: true,
+      tempC: current.tempC,
+      rh: current.rh,
+      wetBulbC: current.wetBulbC,
+      windKmh: current.windKmh,
+      weatherLabel: current.weatherLabel,
+      assessment: current.assessment,
+      time: current.observedTime,
+      dateKey: current.observedTime.slice(0, 10),
+      offsetHours: 0,
+      timezone: current.timezone,
+    };
+  }
+
+  const pt = hourly[clampedOffset];
+  return {
+    isLive: false,
+    tempC: pt.tempC,
+    rh: pt.rh,
+    wetBulbC: pt.wetBulbC,
+    windKmh: pt.windKmh,
+    weatherLabel: pt.weatherLabel,
+    assessment: pt.assessment,
+    time: pt.time,
+    dateKey: pt.dateKey,
+    offsetHours: pt.offsetHours,
+    timezone: current.timezone,
+  };
+}
+
+function syncSliderCssVars(slider: HTMLInputElement): void {
+  slider.style.setProperty('--attr-min', slider.min || '0');
+  slider.style.setProperty('--attr-max', slider.max || '168');
+  slider.style.setProperty('--control-value', slider.value || '0');
+}
+
+function renderTimeline(): void {
+  const weather = state.weather;
+  if (!weather || weather.hourly.length === 0) {
+    dom.forecastSlider.disabled = true;
+    dom.forecastSlider.value = '0';
+    dom.forecastSlider.setAttribute('aria-valuetext', 'Loading forecast');
+    syncSliderCssVars(dom.forecastSlider);
+    dom.sliderReadout.textContent = state.weatherError ? 'Unavailable' : 'Loading…';
+    dom.sliderReadout.classList.remove('is-forecast');
+    dom.resetNowBtn.hidden = true;
+    dom.sliderDateTicks.innerHTML = '';
+    return;
+  }
+
+  const maxOffset = Math.max(0, weather.hourly.length - 1);
+  state.sliderOffset = Math.max(0, Math.min(state.sliderOffset, maxOffset));
+
+  dom.forecastSlider.disabled = false;
+  dom.forecastSlider.min = '0';
+  dom.forecastSlider.max = String(maxOffset);
+  dom.forecastSlider.value = String(state.sliderOffset);
+  syncSliderCssVars(dom.forecastSlider);
+
+  const active = getActivePoint();
+  const todayKey = weather.hourly[0].dateKey;
+  if (active && !active.isLive) {
+    const label = `${formatFullDateTime(active.time, active.dateKey === todayKey)} (+${active.offsetHours}h)`;
+    dom.sliderReadout.textContent = label;
+    dom.sliderReadout.classList.add('is-forecast');
+    dom.forecastSlider.setAttribute('aria-valuetext', label);
+    dom.resetNowBtn.hidden = false;
+  } else {
+    dom.sliderReadout.textContent = 'Now (Live)';
+    dom.sliderReadout.classList.remove('is-forecast');
+    dom.forecastSlider.setAttribute('aria-valuetext', 'Now (Live)');
+    dom.resetNowBtn.hidden = true;
+  }
+
+  const activeDateKey = active?.dateKey ?? todayKey;
+  dom.sliderDateTicks.innerHTML = '';
+  for (const day of weather.daily) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tick-btn';
+    btn.setAttribute('aria-pressed', String(day.dateKey === activeDateKey));
+
+    const targetOffset = day.isToday ? 0 : day.bestHour.offsetHours;
+    const shortTitle = day.isToday ? 'Today' : `${formatWeekday(day.dateKey)} ${Number(day.dateKey.slice(8, 10))}`;
+    btn.setAttribute(
+      'aria-label',
+      day.isToday
+        ? `Jump to Now (${formatShortDate(day.dateKey)})`
+        : `Jump to coldest window on ${formatWeekday(day.dateKey)}, ${formatShortDate(day.dateKey)} (${day.bestAssessment.shortLabel})`,
+    );
+
+    const dot = document.createElement('span');
+    dot.className = `zone-dot zone-${day.bestAssessment.id}`;
+    dot.setAttribute('aria-hidden', 'true');
+
+    const text = document.createElement('span');
+    text.textContent = shortTitle;
+
+    btn.appendChild(dot);
+    btn.appendChild(text);
+    btn.addEventListener('click', () => {
+      setSliderOffset(targetOffset);
+    });
+    dom.sliderDateTicks.appendChild(btn);
+  }
+}
+
+function renderDailyForecast(): void {
+  dom.dailyForecastList.innerHTML = '';
+  const weather = state.weather;
+  if (!weather || weather.daily.length === 0) {
+    return;
+  }
+
+  const activeDateKey = getActivePoint()?.dateKey ?? weather.daily[0].dateKey;
+  const days = weather.daily.slice(0, 5);
+
+  for (const day of days) {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'daily-row';
+    btn.setAttribute('aria-pressed', String(day.dateKey === activeDateKey));
+
+    const dateSpan = document.createElement('span');
+    dateSpan.className = 'daily-row-date';
+    dateSpan.textContent = day.isToday
+      ? `Today · ${formatShortDate(day.dateKey)}`
+      : `${formatWeekday(day.dateKey)} · ${formatShortDate(day.dateKey)}`;
+
+    const rangeSpan = document.createElement('span');
+    rangeSpan.className = 'daily-row-range';
+    rangeSpan.textContent = `${formatTempShort(day.minWetBulbC, state.units)}–${formatTempShort(day.maxWetBulbC, state.units)} wb`;
+
+    const badgeSpan = document.createElement('span');
+    badgeSpan.className = `daily-row-badge zone-${day.bestAssessment.id}`;
+    badgeSpan.textContent = `${day.bestAssessment.symbol} ${day.bestAssessment.shortLabel}`;
+
+    const hoursSpan = document.createElement('span');
+    hoursSpan.className = 'daily-row-hours';
+    hoursSpan.textContent = day.isToday
+      ? `${day.viableHours}/${day.totalHours}h left`
+      : `${day.viableHours}/${day.totalHours}h viable`;
+
+    btn.appendChild(dateSpan);
+    btn.appendChild(rangeSpan);
+    btn.appendChild(badgeSpan);
+    btn.appendChild(hoursSpan);
+
+    const targetOffset =
+      day.isToday && day.bestHour.offsetHours === 0 ? 0 : day.bestHour.offsetHours;
+    btn.addEventListener('click', () => {
+      setSliderOffset(targetOffset);
+      announce(
+        `Showing ${dateSpan.textContent} coldest window around ${formatHourClock(day.bestHour.time)}: ${day.bestAssessment.label}.`,
+      );
+    });
+
+    li.appendChild(btn);
+    dom.dailyForecastList.appendChild(li);
+  }
+}
+
+function setSliderOffset(offset: number): void {
+  const maxOffset = state.weather ? Math.max(0, state.weather.hourly.length - 1) : 0;
+  state.sliderOffset = Math.max(0, Math.min(offset, maxOffset));
+  renderTimeline();
+  renderInspector();
+  syncChart();
 }
 
 function renderNearbyChips(): void {
@@ -428,7 +661,8 @@ function renderInspector(): void {
     dom.weatherError.hidden = true;
   }
 
-  if (state.weatherLoading || !state.weather) {
+  const active = getActivePoint();
+  if (state.weatherLoading || !state.weather || !active) {
     dom.verdictCard.className = 'verdict-card zone-loading';
     dom.verdictSymbol.textContent = '⋯';
     dom.verdictTitle.textContent = state.weatherError ? 'Weather unavailable' : 'Fetching weather…';
@@ -441,54 +675,36 @@ function renderInspector(): void {
     dom.metricWb.textContent = '—';
     dom.metricWind.textContent = '—';
     dom.observationNote.textContent = '—';
+    dom.observationNote.classList.remove('is-forecast');
     dom.windAdvisory.hidden = true;
-    dom.windowStat.textContent = '—';
-    dom.windowDetail.textContent = '';
+    dom.dailyForecastList.innerHTML = '';
     return;
   }
 
-  const { current, summary } = state.weather;
-  const a = current.assessment;
-
+  const a = active.assessment;
   dom.verdictCard.className = `verdict-card zone-${a.id}`;
   dom.verdictSymbol.textContent = a.symbol;
   dom.verdictTitle.textContent = a.label;
   dom.verdictSummary.textContent = a.summary;
   dom.verdictRec.textContent = a.recommendation;
 
-  dom.metricTemp.textContent = formatTemp(current.tempC, state.units, 1);
-  dom.metricRh.textContent = `${Math.round(current.rh)}%`;
-  dom.metricWb.textContent = formatTemp(current.wetBulbC, state.units, 1);
-  dom.metricWind.textContent = formatWind(current.windKmh, state.units);
+  dom.metricTemp.textContent = formatTemp(active.tempC, state.units, 1);
+  dom.metricRh.textContent = `${Math.round(active.rh)}%`;
+  dom.metricWb.textContent = formatTemp(active.wetBulbC, state.units, 1);
+  dom.metricWind.textContent = formatWind(active.windKmh, state.units);
 
-  const tzLabel = current.timezone ? ` (${current.timezone})` : '';
-  dom.observationNote.textContent = `${current.weatherLabel} · Observed ${formatHourClock(current.observedTime)}${tzLabel}`;
-  dom.windAdvisory.hidden = !summary.highWindAdvisory;
-
-  if (summary.viableHoursCount === 0) {
-    dom.windowStat.textContent = '0 of 24 hours viable';
-    const bestPart = summary.bestHour
-      ? `Lowest forecast wet-bulb: ${formatTemp(summary.bestHour.wetBulbC, state.units, 1)} around ${formatHourClock(summary.bestHour.time)}.`
-      : '';
-    dom.windowDetail.textContent = bestPart;
+  const tzLabel = active.timezone ? ` (${active.timezone})` : '';
+  const todayKey = state.weather.hourly[0]?.dateKey ?? active.dateKey;
+  if (active.isLive) {
+    dom.observationNote.textContent = `${active.weatherLabel} · Observed ${formatHourClock(active.time)}${tzLabel}`;
+    dom.observationNote.classList.remove('is-forecast');
   } else {
-    const optText =
-      summary.optimalHoursCount > 0 ? ` (${summary.optimalHoursCount} optimal)` : '';
-    dom.windowStat.textContent = `${summary.viableHoursCount} of 24 hours viable${optText}`;
-
-    const parts: string[] = [];
-    if (summary.nextWindowStart) {
-      parts.push(
-        `Next window opens around ${formatHourClock(summary.nextWindowStart.time)} (+${summary.nextWindowStart.offsetHours}h).`,
-      );
-    }
-    if (summary.bestHour) {
-      parts.push(
-        `Coldest wet-bulb: ${formatTemp(summary.bestHour.wetBulbC, state.units, 1)} around ${formatHourClock(summary.bestHour.time)}.`,
-      );
-    }
-    dom.windowDetail.textContent = parts.join(' ');
+    dom.observationNote.textContent = `Forecast · ${active.weatherLabel} · ${formatFullDateTime(active.time, active.dateKey === todayKey)} (+${active.offsetHours}h)${tzLabel}`;
+    dom.observationNote.classList.add('is-forecast');
   }
+
+  dom.windAdvisory.hidden = active.windKmh < HIGH_WIND_THRESHOLD_KMH;
+  renderDailyForecast();
 }
 
 const chart = new SnowmakingChart(
@@ -500,6 +716,7 @@ const chart = new SnowmakingChart(
     current: null,
     hourly: [],
     showForecast: state.showForecast,
+    activeOffsetHours: 0,
     pinned: null,
     hover: null,
   },
@@ -522,15 +739,19 @@ const chart = new SnowmakingChart(
 
 function syncChart(): void {
   const resort = getActiveResort();
+  const active = getActivePoint();
+  const forecastWindow = state.weather
+    ? state.weather.hourly.slice(state.sliderOffset, state.sliderOffset + 73)
+    : [];
+
   chart.update({
     units: state.units,
     elevationMeters: getActiveElevationMeters(),
     resortLabel: resort.name,
-    current: state.weather
-      ? { tempC: state.weather.current.tempC, rh: state.weather.current.rh }
-      : null,
-    hourly: state.weather ? state.weather.hourly : [],
+    current: active ? { tempC: active.tempC, rh: active.rh } : null,
+    hourly: forecastWindow,
     showForecast: state.showForecast,
+    activeOffsetHours: active ? active.offsetHours : 0,
     pinned: state.pinnedPoint,
   });
 }
@@ -547,6 +768,7 @@ async function loadWeather(forceRefresh = false): Promise<void> {
 
   state.weatherLoading = true;
   state.weatherError = null;
+  renderTimeline();
   renderInspector();
 
   try {
@@ -557,8 +779,13 @@ async function loadWeather(forceRefresh = false): Promise<void> {
     if (mySeq !== fetchSequence) return;
 
     state.weather = weather;
+    state.sliderOffset = Math.max(
+      0,
+      Math.min(state.sliderOffset, Math.max(0, weather.hourly.length - 1)),
+    );
     state.weatherLoading = false;
     state.weatherError = null;
+    renderTimeline();
     renderInspector();
     syncChart();
 
@@ -570,9 +797,11 @@ async function loadWeather(forceRefresh = false): Promise<void> {
     if (mySeq !== fetchSequence) return;
 
     state.weather = null;
+    state.sliderOffset = 0;
     state.weatherLoading = false;
     state.weatherError =
       err instanceof Error ? err.message : 'Unable to reach weather service right now.';
+    renderTimeline();
     renderInspector();
     syncChart();
   }
@@ -583,6 +812,7 @@ function selectResort(resortId: string): void {
   if (!resort) return;
 
   state.resortId = resort.id;
+  state.sliderOffset = 0;
   writeStorage(STORAGE_KEYS.resortId, resort.id);
   syncUrlResortParam();
 
@@ -705,6 +935,7 @@ const handleUnitChange = (units: UnitSystem) => {
   renderProbeBar();
   renderNearbyChips();
   renderReferenceTable();
+  renderTimeline();
   renderInspector();
   syncChart();
 };
@@ -747,6 +978,15 @@ dom.forecastToggle.addEventListener('change', () => {
   state.showForecast = dom.forecastToggle.checked;
   writeStorage(STORAGE_KEYS.showForecast, String(state.showForecast));
   syncChart();
+});
+
+dom.forecastSlider.addEventListener('input', () => {
+  setSliderOffset(Number(dom.forecastSlider.value));
+});
+
+dom.resetNowBtn.addEventListener('click', () => {
+  setSliderOffset(0);
+  announce('Returned to current live resort conditions.');
 });
 
 dom.refreshBtn.addEventListener('click', () => {

@@ -915,6 +915,203 @@ body {
   pointer-events: none;
 }
 
+/* 7-Day Forecast Timeline Slider */
+.timeline-panel {
+  margin-block-start: 0.75rem;
+  padding: 0.85rem 0.95rem 0.75rem;
+  border-radius: var(--radius-md);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.timeline-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+}
+
+.timeline-label-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.65rem;
+}
+
+.timeline-readout {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.timeline-readout.is-forecast {
+  color: var(--accent);
+}
+
+input[type='range'].timeline-slider {
+  --slider-track-size: 0.45rem;
+  --slider-thumb-size: 1.25rem;
+  --slider-track-radius: 999px;
+  --slider-thumb-radius: 50%;
+  --slider-track-color: var(--border-strong);
+  --slider-fill-color: var(--accent);
+  --slider-thumb-color: var(--accent);
+  --slider-direction: to right;
+
+  --attr-min: attr(min type(<number>), 0);
+  --attr-max: attr(max type(<number>), 168);
+  --control-value: attr(value type(<number>), 0);
+  --slider-progress: calc(
+    progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+  );
+
+  appearance: none;
+  inline-size: 100%;
+  block-size: 2.35rem;
+  margin: 0.15rem 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].timeline-slider:dir(rtl) {
+  --slider-direction: to left;
+}
+
+input[type='range'].timeline-slider:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@supports not (opacity: progress(1, 0, 100)) {
+  input[type='range'].timeline-slider {
+    --slider-progress: calc(
+      (var(--control-value) - var(--attr-min)) /
+        (var(--attr-max) - var(--attr-min)) * 100%
+    );
+  }
+}
+
+/* WebKit / Blink */
+input[type='range'].timeline-slider::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: linear-gradient(
+    var(--slider-direction),
+    var(--slider-fill-color) var(--slider-progress),
+    var(--slider-track-color) var(--slider-progress)
+  );
+}
+
+input[type='range'].timeline-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc(
+    (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+  );
+  border: 2px solid var(--surface);
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+/* Firefox */
+input[type='range'].timeline-slider::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-track-color);
+}
+
+input[type='range'].timeline-slider::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-fill-color);
+}
+
+input[type='range'].timeline-slider::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border: 2px solid var(--surface);
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+input[type='range'].timeline-slider:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.timeline-ticks {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+  margin-block-start: 0.15rem;
+}
+
+.tick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.3rem 0.2rem;
+  min-block-size: 36px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.tick-btn:hover {
+  background-color: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.tick-btn[aria-pressed='true'] {
+  background-color: var(--surface);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.zone-dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.zone-dot.zone-optimal {
+  background-color: var(--zone-optimal-ink);
+}
+
+.zone-dot.zone-good {
+  background-color: var(--zone-good-ink);
+}
+
+.zone-dot.zone-marginal {
+  background-color: var(--zone-marginal-ink);
+}
+
+.zone-dot.zone-too-warm {
+  background-color: var(--zone-warm-ink);
+}
+
 .chart-caption {
   margin-block-start: 0.65rem;
   font-size: 0.8125rem;
@@ -1086,6 +1283,11 @@ body {
   color: var(--text-muted);
 }
 
+.observation-note.is-forecast {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .advisory-note {
   display: flex;
   align-items: flex-start;
@@ -1098,8 +1300,8 @@ body {
   border: 1px solid var(--zone-marginal-ink);
 }
 
-/* 24-hour Window Box */
-.window-box {
+/* 5-Day Day-by-Date Forecast */
+.daily-box {
   padding-block-start: 0.85rem;
   border-block-start: 1px solid var(--border);
 }
@@ -1113,17 +1315,93 @@ body {
   color: var(--text-muted);
 }
 
-.window-stat {
-  margin: 0.35rem 0 0;
-  font-size: 0.95rem;
+.daily-hint {
+  margin: 0.25rem 0 0.55rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.daily-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.daily-row {
+  inline-size: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.18rem 0.6rem;
+  align-items: center;
+  text-align: start;
+  font: inherit;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--surface-subtle);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.daily-row:hover {
+  border-color: var(--accent);
+}
+
+.daily-row[aria-pressed='true'] {
+  border-color: var(--accent);
+  background-color: var(--surface);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.daily-row-date {
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text);
 }
 
-.window-detail {
-  margin: 0.2rem 0 0;
-  font-size: 0.83rem;
+.daily-row-range {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+  text-align: end;
+}
+
+.daily-row-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.daily-row-badge.zone-optimal {
+  color: var(--zone-optimal-ink);
+}
+
+.daily-row-badge.zone-good {
+  color: var(--zone-good-ink);
+}
+
+.daily-row-badge.zone-marginal {
+  color: var(--zone-marginal-ink);
+}
+
+.daily-row-badge.zone-too-warm {
+  color: var(--zone-warm-ink);
+}
+
+.daily-row-hours {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
   color: var(--text-muted);
+  text-align: end;
 }
 
 /* Nearby Resorts Chips */
@@ -1326,6 +1604,15 @@ body {
   .legend-strip {
     gap: 0.35rem 0.65rem;
   }
+
+  .timeline-ticks {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(52px, 1fr);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-block-end: 0.15rem;
+  }
 }
 
 @container chart-panel (inline-size < 460px) {
@@ -1339,8 +1626,14 @@ body {
   .btn,
   .form-select,
   .chip-btn,
+  .daily-row,
+  .tick-btn,
   .segmented-control.segmented-full label {
     min-block-size: 48px;
+  }
+
+  input[type='range'].timeline-slider {
+    block-size: 48px;
   }
 }
 
@@ -1360,6 +1653,8 @@ body {
   .control-bar,
   .verdict-card,
   .metric-cell,
+  .timeline-panel,
+  .daily-row,
   .explainer-card,
   .reference-details {
     border: 1px solid CanvasText;

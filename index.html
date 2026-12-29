@@ -137,8 +137,31 @@
             <div class="chart-scroll">
               <div id="chart-mount" class="chart-mount"></div>
             </div>
+
+            <div class="timeline-panel" aria-label="7-day forecast scrubber">
+              <div class="timeline-header">
+                <div class="timeline-label-group">
+                  <label for="forecast-slider" class="control-label">7-Day Forecast</label>
+                  <output id="slider-readout" for="forecast-slider" class="timeline-readout tabular">Now (Live)</output>
+                </div>
+                <button type="button" id="reset-now-btn" class="text-btn" hidden>Back to Now</button>
+              </div>
+              <input
+                type="range"
+                id="forecast-slider"
+                class="timeline-slider"
+                min="0"
+                max="168"
+                step="1"
+                value="0"
+                aria-valuetext="Now (Live)"
+                disabled
+              />
+              <div id="slider-date-ticks" class="timeline-ticks" role="group" aria-label="Jump to forecast date"></div>
+            </div>
+
             <figcaption class="chart-caption">
-              Solid lines show constant wet-bulb temperature adjusted for the active resort elevation. Click anywhere on the grid to test hypothetical conditions.
+              Solid lines show constant wet-bulb temperature adjusted for the active resort elevation. Scrub the 7-day slider or click anywhere on the grid to test conditions.
             </figcaption>
           </figure>
         </section>
@@ -172,7 +195,7 @@
 
             <label class="toggle-row" for="forecast-toggle">
               <input type="checkbox" id="forecast-toggle" checked />
-              <span>Show 24-hour forecast path</span>
+              <span>Show +72h forecast path</span>
             </label>
           </div>
 
@@ -221,11 +244,11 @@
             <span>High wind speeds (25+ mph / 40+ km/h) can blow plumes off-trail and reduce snowmaking efficiency.</span>
           </div>
 
-          <!-- 24-hour Snowmaking Window Summary -->
-          <div class="window-box" aria-labelledby="window-heading">
-            <h3 id="window-heading" class="sub-heading">Next 24 Hours</h3>
-            <p class="window-stat" id="window-stat">—</p>
-            <p class="window-detail" id="window-detail">—</p>
+          <!-- 5-Day Day-by-Date Snowmaking Forecast -->
+          <div class="daily-box" aria-labelledby="daily-heading">
+            <h3 id="daily-heading" class="sub-heading">5-Day Forecast</h3>
+            <p class="daily-hint">Select a day to jump to its coldest snowmaking window.</p>
+            <ul id="daily-forecast-list" class="daily-list"></ul>
           </div>
 
           <!-- Nearby Resorts Quick Switcher (shown after geolocation) -->

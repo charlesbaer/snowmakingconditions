@@ -3,7 +3,7 @@ A simple app showing when snowmaking is possible including your local resort. No
 
 ## Features
 - **Interactive Wet-Bulb Chart**: Plots air temperature vs. relative humidity with exact, elevation-adjusted iso-wet-bulb bands (**Optimal** ≤ 20°F, **Good** 20–25°F, **Marginal** 25–28°F, **Too Warm** > 28°F). Hover to inspect any condition or click to pin a hypothetical test point.
-- **Live Resort Weather**: Fetches current conditions and a 24-hour forecast trajectory from [Open-Meteo](https://open-meteo.com/) (free, CORS-enabled, no API key required) adjusted for the resort's **Base**, **Mid**, or **Summit** elevation.
+- **Live Weather, 7-Day Slider & 5-Day Forecast**: Fetches current conditions and 7 days of hourly forecasts from [Open-Meteo](https://open-meteo.com/) (free, CORS-enabled, no API key required) adjusted for the resort's **Base**, **Mid**, or **Summit** elevation. Scrub the **7-Day Forecast** slider (with clickable date ticks and **+72h forecast path** overlay) to see how snowmaking opportunities evolve, or jump straight to a day's coldest window from the **5-Day Forecast** list.
 - **Locate Nearest Resort or Browse**: One-click geolocation finds the closest US ski resorts (with quick-switch nearby chips), or filter by region and select from 90+ US resorts grouped by subregion.
 - **Units, Theme & Accessibility**: Instant **°F / °C** conversion, **Auto / Light / Dark** theme toggle, keyboard-friendly semantic controls, screen-reader announcements, and a collapsible wet-bulb reference table alternative.
 
