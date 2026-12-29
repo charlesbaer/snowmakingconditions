@@ -11,6 +11,20 @@ import {
 
 export const HIGH_WIND_THRESHOLD_KMH = 40; // ~25 mph
 
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 60;
+const FETCH_TIMEOUT_MS = 12_000;
+const MAX_FORECAST_POINTS = 169; // 0..168 (Now through +7 days)
+
+const MIN_VALID_TEMP_C = -90;
+const MAX_VALID_TEMP_C = 65;
+const MIN_VALID_RH = 0;
+const MAX_VALID_RH = 100;
+const MAX_VALID_WIND_KMH = 400;
+
+const ISO_HOUR_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const TIMEZONE_RE = /^[A-Za-z0-9_/+.-]{1,64}$/;
+
 export interface WeatherCurrent {
   tempC: number;
   rh: number;
@@ -68,28 +82,6 @@ export interface ResortWeather {
   summary: WeatherSummary;
 }
 
-interface OpenMeteoResponse {
-  elevation?: number;
-  timezone?: string;
-  current?: {
-    time: string;
-    temperature_2m: number;
-    relative_humidity_2m: number;
-    wind_speed_10m: number;
-    weather_code: number;
-  };
-  hourly?: {
-    time: string[];
-    temperature_2m: number[];
-    relative_humidity_2m: number[];
-    wind_speed_10m: number[];
-    weather_code?: number[];
-  };
-}
-
-const CACHE_TTL_MS = 10 * 60 * 1000;
-const MAX_FORECAST_POINTS = 169; // 0..168 (Now through +7 days)
-
 const weatherCache = new Map<string, ResortWeather>();
 
 const WMO_WEATHER_LABELS: Record<number, string> = {
@@ -122,6 +114,48 @@ const WMO_WEATHER_LABELS: Record<number, string> = {
   96: 'Thunderstorm with hail',
   99: 'Severe thunderstorm',
 };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isFiniteInRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+}
+
+function sanitizeWindKmh(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(MAX_VALID_WIND_KMH, value));
+}
+
+function sanitizeWeatherCode(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 99) {
+    return -1;
+  }
+  return value;
+}
+
+function sanitizeTimezone(value: unknown): string {
+  if (typeof value === 'string' && TIMEZONE_RE.test(value)) {
+    return value;
+  }
+  return 'Local';
+}
+
+function pruneCache(nowMs: number): void {
+  for (const [key, entry] of weatherCache) {
+    if (nowMs - entry.fetchedAtMs >= CACHE_TTL_MS) {
+      weatherCache.delete(key);
+    }
+  }
+  while (weatherCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = weatherCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    weatherCache.delete(oldestKey);
+  }
+}
 
 export function getWeatherCodeLabel(code: number): string {
   return WMO_WEATHER_LABELS[code] ?? 'Mixed conditions';
@@ -195,18 +229,156 @@ export function buildDailyForecasts(
   return days;
 }
 
+/**
+ * Strictly validate and parse an untrusted Open-Meteo JSON response.
+ */
+export function parseOpenMeteoResponse(
+  raw: unknown,
+  resort: Resort,
+  band: ElevationBand,
+  fetchedAtMs = Date.now(),
+): ResortWeather {
+  if (!isRecord(raw)) {
+    throw new Error('Weather response had an unexpected format.');
+  }
+
+  const currentRaw = raw.current;
+  if (!isRecord(currentRaw)) {
+    throw new Error('Weather response was missing current conditions.');
+  }
+
+  const currentTempC = currentRaw.temperature_2m;
+  const currentRhRaw = currentRaw.relative_humidity_2m;
+  const currentTime = currentRaw.time;
+
+  if (!isFiniteInRange(currentTempC, MIN_VALID_TEMP_C, MAX_VALID_TEMP_C)) {
+    throw new Error('Weather response contained an invalid temperature.');
+  }
+  if (!isFiniteInRange(currentRhRaw, MIN_VALID_RH, MAX_VALID_RH)) {
+    throw new Error('Weather response contained an invalid humidity value.');
+  }
+  if (typeof currentTime !== 'string' || !ISO_HOUR_RE.test(currentTime)) {
+    throw new Error('Weather response contained an invalid timestamp.');
+  }
+
+  const elevationMeters = getResortElevationMeters(resort, band);
+  const currentRh = currentRhRaw;
+  const currentWindKmh = sanitizeWindKmh(currentRaw.wind_speed_10m);
+  const currentCode = sanitizeWeatherCode(currentRaw.weather_code);
+  const currentWetBulbC = computeWetBulbC(currentTempC, currentRh, elevationMeters);
+  const currentAssessment = classifySnowmaking(currentWetBulbC);
+  const timezone = sanitizeTimezone(raw.timezone);
+
+  const hourly: WeatherHourlyPoint[] = [];
+  const hourlyRaw = raw.hourly;
+  if (isRecord(hourlyRaw)) {
+    const hourlyTimes = Array.isArray(hourlyRaw.time) ? hourlyRaw.time : [];
+    const hourlyTemps = Array.isArray(hourlyRaw.temperature_2m) ? hourlyRaw.temperature_2m : [];
+    const hourlyRhs = Array.isArray(hourlyRaw.relative_humidity_2m)
+      ? hourlyRaw.relative_humidity_2m
+      : [];
+    const hourlyWinds = Array.isArray(hourlyRaw.wind_speed_10m) ? hourlyRaw.wind_speed_10m : [];
+    const hourlyCodes = Array.isArray(hourlyRaw.weather_code) ? hourlyRaw.weather_code : [];
+
+    const count = Math.min(hourlyTimes.length, hourlyTemps.length, hourlyRhs.length);
+
+    // Anchor timeline at current local hour
+    const currentHourPrefix = currentTime.slice(0, 13);
+    let startIdx = hourlyTimes.findIndex(
+      (t, idx) => idx < count && typeof t === 'string' && t.startsWith(currentHourPrefix),
+    );
+    if (startIdx < 0) {
+      startIdx = hourlyTimes.findIndex(
+        (t, idx) =>
+          idx < count && typeof t === 'string' && ISO_HOUR_RE.test(t) && t >= currentTime,
+      );
+    }
+    if (startIdx < 0) {
+      startIdx = 0;
+    }
+
+    for (let i = startIdx; i < count && hourly.length < MAX_FORECAST_POINTS; i++) {
+      const time = hourlyTimes[i];
+      const tempC = hourlyTemps[i];
+      const rh = hourlyRhs[i];
+      if (
+        typeof time !== 'string' ||
+        !ISO_HOUR_RE.test(time) ||
+        !isFiniteInRange(tempC, MIN_VALID_TEMP_C, MAX_VALID_TEMP_C) ||
+        !isFiniteInRange(rh, MIN_VALID_RH, MAX_VALID_RH)
+      ) {
+        continue;
+      }
+      const wetBulbC = computeWetBulbC(tempC, rh, elevationMeters);
+      const weatherCode = sanitizeWeatherCode(hourlyCodes[i]);
+
+      hourly.push({
+        time,
+        dateKey: time.slice(0, 10),
+        offsetHours: hourly.length,
+        tempC,
+        rh,
+        wetBulbC,
+        windKmh: sanitizeWindKmh(hourlyWinds[i]),
+        weatherCode,
+        weatherLabel: getWeatherCodeLabel(weatherCode),
+        assessment: classifySnowmaking(wetBulbC),
+      });
+    }
+  }
+
+  const daily = buildDailyForecasts(hourly, 7);
+
+  const first24 = hourly.slice(0, 24);
+  const viableHoursCount = first24.filter((pt) => pt.assessment.viable).length;
+  const optimalHoursCount = first24.filter((pt) => pt.assessment.id === 'optimal').length;
+  let bestHour: WeatherHourlyPoint | null = null;
+  for (const pt of first24) {
+    if (!bestHour || pt.wetBulbC < bestHour.wetBulbC) {
+      bestHour = pt;
+    }
+  }
+  const nextWindowStart = !currentAssessment.viable
+    ? first24.find((pt) => pt.assessment.viable) ?? null
+    : null;
+
+  return {
+    resortId: resort.id,
+    band,
+    elevationMeters,
+    fetchedAtMs,
+    current: {
+      tempC: currentTempC,
+      rh: currentRh,
+      wetBulbC: currentWetBulbC,
+      windKmh: currentWindKmh,
+      weatherCode: currentCode,
+      weatherLabel: getWeatherCodeLabel(currentCode),
+      assessment: currentAssessment,
+      observedTime: currentTime,
+      timezone,
+    },
+    hourly,
+    daily,
+    summary: {
+      viableHoursCount,
+      optimalHoursCount,
+      bestHour,
+      nextWindowStart,
+      highWindAdvisory: currentWindKmh >= HIGH_WIND_THRESHOLD_KMH,
+    },
+  };
+}
+
 export async function fetchResortWeather(
   resort: Resort,
   band: ElevationBand,
   options?: { signal?: AbortSignal; forceRefresh?: boolean },
 ): Promise<ResortWeather> {
+  const nowMs = Date.now();
   const cacheKey = `${resort.id}:${band}`;
   const cached = weatherCache.get(cacheKey);
-  if (
-    !options?.forceRefresh &&
-    cached &&
-    Date.now() - cached.fetchedAtMs < CACHE_TTL_MS
-  ) {
+  if (!options?.forceRefresh && cached && nowMs - cached.fetchedAtMs < CACHE_TTL_MS) {
     return cached;
   }
 
@@ -228,134 +400,41 @@ export async function fetchResortWeather(
   url.searchParams.set('temperature_unit', 'celsius');
   url.searchParams.set('wind_speed_unit', 'kmh');
 
-  const response = await fetch(url.toString(), {
-    signal: options?.signal,
-    headers: { Accept: 'application/json' },
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => {
+    controller.abort(new DOMException('Weather request timed out.', 'TimeoutError'));
+  }, FETCH_TIMEOUT_MS);
 
-  if (!response.ok) {
-    throw new Error(`Weather service returned HTTP ${response.status}.`);
-  }
-
-  const data = (await response.json()) as OpenMeteoResponse;
-  if (
-    !data.current ||
-    typeof data.current.temperature_2m !== 'number' ||
-    typeof data.current.relative_humidity_2m !== 'number'
-  ) {
-    throw new Error('Weather response was missing current temperature or humidity.');
-  }
-
-  const currentTempC = data.current.temperature_2m;
-  const currentRh = Math.max(0, Math.min(100, data.current.relative_humidity_2m));
-  const currentWindKmh =
-    typeof data.current.wind_speed_10m === 'number' ? data.current.wind_speed_10m : 0;
-  const currentCode =
-    typeof data.current.weather_code === 'number' ? data.current.weather_code : -1;
-  const currentWetBulbC = computeWetBulbC(currentTempC, currentRh, elevationMeters);
-  const currentAssessment = classifySnowmaking(currentWetBulbC);
-
-  const hourlyTimes = data.hourly?.time ?? [];
-  const hourlyTemps = data.hourly?.temperature_2m ?? [];
-  const hourlyRhs = data.hourly?.relative_humidity_2m ?? [];
-  const hourlyWinds = data.hourly?.wind_speed_10m ?? [];
-  const hourlyCodes = data.hourly?.weather_code ?? [];
-  const count = Math.min(
-    hourlyTimes.length,
-    hourlyTemps.length,
-    hourlyRhs.length,
-    hourlyWinds.length,
-  );
-
-  // Anchor the timeline at the current local hour from Open-Meteo
-  const currentHourPrefix = data.current.time.slice(0, 13);
-  let startIdx = hourlyTimes.findIndex((t, idx) => idx < count && t.startsWith(currentHourPrefix));
-  if (startIdx < 0) {
-    startIdx = hourlyTimes.findIndex((t, idx) => idx < count && t >= data.current!.time);
-  }
-  if (startIdx < 0) {
-    startIdx = 0;
-  }
-
-  const hourly: WeatherHourlyPoint[] = [];
-  for (let i = startIdx; i < count && hourly.length < MAX_FORECAST_POINTS; i++) {
-    const tempC = hourlyTemps[i];
-    const rhRaw = hourlyRhs[i];
-    const windKmh = hourlyWinds[i];
-    if (
-      typeof tempC !== 'number' ||
-      !Number.isFinite(tempC) ||
-      typeof rhRaw !== 'number' ||
-      !Number.isFinite(rhRaw)
-    ) {
-      continue;
+  const forwardAbort = () => controller.abort(options?.signal?.reason);
+  if (options?.signal) {
+    if (options.signal.aborted) {
+      clearTimeout(timeoutId);
+      throw options.signal.reason ?? new DOMException('Aborted', 'AbortError');
     }
-    const rh = Math.max(0, Math.min(100, rhRaw));
-    const wetBulbC = computeWetBulbC(tempC, rh, elevationMeters);
-    const time = hourlyTimes[i];
-    const dateKey = time.slice(0, 10);
-    const weatherCode =
-      typeof hourlyCodes[i] === 'number' && Number.isFinite(hourlyCodes[i])
-        ? hourlyCodes[i]
-        : -1;
+    options.signal.addEventListener('abort', forwardAbort, { once: true });
+  }
 
-    hourly.push({
-      time,
-      dateKey,
-      offsetHours: hourly.length,
-      tempC,
-      rh,
-      wetBulbC,
-      windKmh: typeof windKmh === 'number' && Number.isFinite(windKmh) ? windKmh : 0,
-      weatherCode,
-      weatherLabel: getWeatherCodeLabel(weatherCode),
-      assessment: classifySnowmaking(wetBulbC),
+  try {
+    const response = await fetch(url.toString(), {
+      signal: controller.signal,
+      mode: 'cors',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      headers: { Accept: 'application/json' },
     });
-  }
 
-  const daily = buildDailyForecasts(hourly, 7);
-
-  // 24-hour near-term summary retained for reference/compatibility
-  const first24 = hourly.slice(0, 24);
-  const viableHoursCount = first24.filter((pt) => pt.assessment.viable).length;
-  const optimalHoursCount = first24.filter((pt) => pt.assessment.id === 'optimal').length;
-  let bestHour: WeatherHourlyPoint | null = null;
-  for (const pt of first24) {
-    if (!bestHour || pt.wetBulbC < bestHour.wetBulbC) {
-      bestHour = pt;
+    if (!response.ok) {
+      throw new Error(`Weather service returned HTTP ${response.status}.`);
     }
+
+    const raw: unknown = await response.json();
+    const result = parseOpenMeteoResponse(raw, resort, band, Date.now());
+
+    pruneCache(result.fetchedAtMs);
+    weatherCache.set(cacheKey, result);
+    return result;
+  } finally {
+    clearTimeout(timeoutId);
+    options?.signal?.removeEventListener('abort', forwardAbort);
   }
-  const nextWindowStart = !currentAssessment.viable
-    ? first24.find((pt) => pt.assessment.viable) ?? null
-    : null;
-
-  const result: ResortWeather = {
-    resortId: resort.id,
-    band,
-    elevationMeters,
-    fetchedAtMs: Date.now(),
-    current: {
-      tempC: currentTempC,
-      rh: currentRh,
-      wetBulbC: currentWetBulbC,
-      windKmh: currentWindKmh,
-      weatherCode: currentCode,
-      weatherLabel: getWeatherCodeLabel(currentCode),
-      assessment: currentAssessment,
-      observedTime: data.current.time,
-      timezone: data.timezone ?? 'UTC',
-    },
-    hourly,
-    daily,
-    summary: {
-      viableHoursCount,
-      optimalHoursCount,
-      bestHour,
-      nextWindowStart,
-      highWindAdvisory: currentWindKmh >= HIGH_WIND_THRESHOLD_KMH,
-    },
-  };
-
-  weatherCache.set(cacheKey, result);
-  return result;
 }

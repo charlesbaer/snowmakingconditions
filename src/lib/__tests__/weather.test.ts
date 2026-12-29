@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { classifySnowmaking, fToC } from '../psychrometrics';
-import { type WeatherHourlyPoint, buildDailyForecasts } from '../weather';
+import {
+  type WeatherHourlyPoint,
+  buildDailyForecasts,
+  parseOpenMeteoResponse,
+} from '../weather';
 
 function makePoint(
   dateKey: string,
@@ -109,5 +113,93 @@ describe('buildDailyForecasts', () => {
   it('returns empty array for empty input or non-positive maxDays', () => {
     expect(buildDailyForecasts([])).toEqual([]);
     expect(buildDailyForecasts([makePoint('2026-12-30', 10, 0, 20)], 0)).toEqual([]);
+  });
+});
+
+describe('parseOpenMeteoResponse', () => {
+  const sampleResort = {
+    id: 'us-vt-killington',
+    name: 'Killington',
+    stateOrRegion: 'VT',
+    subregion: 'Northeast',
+    lat: 43.6045,
+    lon: -72.8201,
+    elevationFt: { base: 1165, summit: 4241 },
+  };
+
+  it('rejects NaN, out-of-range temperatures, and malformed timestamps', () => {
+    expect(() =>
+      parseOpenMeteoResponse(
+        {
+          current: {
+            time: '2026-12-29T01:00',
+            temperature_2m: Number.NaN,
+            relative_humidity_2m: 50,
+          },
+        },
+        sampleResort,
+        'mid',
+      ),
+    ).toThrow(/temperature/i);
+
+    expect(() =>
+      parseOpenMeteoResponse(
+        {
+          current: {
+            time: '2026-12-29T01:00',
+            temperature_2m: 999,
+            relative_humidity_2m: 50,
+          },
+        },
+        sampleResort,
+        'mid',
+      ),
+    ).toThrow(/temperature/i);
+
+    expect(() =>
+      parseOpenMeteoResponse(
+        {
+          current: {
+            time: 'not-a-timestamp',
+            temperature_2m: -5,
+            relative_humidity_2m: 50,
+          },
+        },
+        sampleResort,
+        'mid',
+      ),
+    ).toThrow(/timestamp/i);
+  });
+
+  it('sanitizes suspicious timezones, clamps wind, and skips malformed hourly entries', () => {
+    const parsed = parseOpenMeteoResponse(
+      {
+        timezone: '<script>alert(1)</script>',
+        current: {
+          time: '2026-12-29T01:00',
+          temperature_2m: -5,
+          relative_humidity_2m: 70,
+          wind_speed_10m: 9999,
+          weather_code: 73,
+        },
+        hourly: {
+          time: ['2026-12-29T01:00', 'bad-time', '2026-12-29T02:00', '2026-12-29T03:00'],
+          temperature_2m: [-5, -4, Number.POSITIVE_INFINITY, -6],
+          relative_humidity_2m: [70, 75, 80, 150],
+          wind_speed_10m: [-10, 10, 10, 500],
+          weather_code: [73, 0, 0, 999],
+        },
+      },
+      sampleResort,
+      'mid',
+      1000,
+    );
+
+    expect(parsed.current.timezone).toBe('Local');
+    expect(parsed.current.windKmh).toBe(400);
+    expect(parsed.hourly).toHaveLength(1);
+    expect(parsed.hourly[0].time).toBe('2026-12-29T01:00');
+    expect(parsed.hourly[0].windKmh).toBe(0);
+    expect(parsed.hourly[0].weatherCode).toBe(73);
   });
 });

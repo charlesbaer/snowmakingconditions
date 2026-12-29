@@ -225,7 +225,7 @@ function populatePackSelect(): void {
   }
   dom.packFilterWrap.hidden = false;
   dom.controlBar.classList.add('has-pack-filter');
-  dom.packSelect.innerHTML = '';
+  dom.packSelect.replaceChildren();
 
   const allOpt = document.createElement('option');
   allOpt.value = 'all';
@@ -243,7 +243,7 @@ function populatePackSelect(): void {
 
 function populateRegionSelect(): void {
   const subregions = getSubregions(state.packId);
-  dom.regionSelect.innerHTML = '';
+  dom.regionSelect.replaceChildren();
 
   const allOpt = document.createElement('option');
   allOpt.value = 'all';
@@ -276,7 +276,7 @@ function populateResortSelect(): void {
     groups.set(resort.subregion, list);
   }
 
-  dom.resortSelect.innerHTML = '';
+  dom.resortSelect.replaceChildren();
   for (const [subregion, groupResorts] of groups) {
     const optgroup = document.createElement('optgroup');
     optgroup.label = subregion;
@@ -299,21 +299,33 @@ function populateResortSelect(): void {
 function renderLegendUnits(): void {
   const legend = document.querySelector('.legend-strip');
   if (!legend) return;
-  if (state.units === 'imperial') {
-    legend.innerHTML = `
-      <span class="legend-item"><span class="legend-swatch zone-optimal" aria-hidden="true"></span>✦ Optimal ≤20°F wb</span>
-      <span class="legend-item"><span class="legend-swatch zone-good" aria-hidden="true"></span>● Good 20–25°F</span>
-      <span class="legend-item"><span class="legend-swatch zone-marginal" aria-hidden="true"></span>▲ Marginal 25–28°F</span>
-      <span class="legend-item"><span class="legend-swatch zone-too-warm" aria-hidden="true"></span>✕ Too Warm &gt;28°F</span>
-    `;
-  } else {
-    legend.innerHTML = `
-      <span class="legend-item"><span class="legend-swatch zone-optimal" aria-hidden="true"></span>✦ Optimal ≤−6.7°C wb</span>
-      <span class="legend-item"><span class="legend-swatch zone-good" aria-hidden="true"></span>● Good −6.7 to −3.9°C</span>
-      <span class="legend-item"><span class="legend-swatch zone-marginal" aria-hidden="true"></span>▲ Marginal −3.9 to −2.2°C</span>
-      <span class="legend-item"><span class="legend-swatch zone-too-warm" aria-hidden="true"></span>✕ Too Warm &gt;−2.2°C</span>
-    `;
-  }
+
+  const items: Array<{ zoneClass: string; text: string }> =
+    state.units === 'imperial'
+      ? [
+          { zoneClass: 'zone-optimal', text: '✦ Optimal ≤20°F wb' },
+          { zoneClass: 'zone-good', text: '● Good 20–25°F' },
+          { zoneClass: 'zone-marginal', text: '▲ Marginal 25–28°F' },
+          { zoneClass: 'zone-too-warm', text: '✕ Too Warm >28°F' },
+        ]
+      : [
+          { zoneClass: 'zone-optimal', text: '✦ Optimal ≤−6.7°C wb' },
+          { zoneClass: 'zone-good', text: '● Good −6.7 to −3.9°C' },
+          { zoneClass: 'zone-marginal', text: '▲ Marginal −3.9 to −2.2°C' },
+          { zoneClass: 'zone-too-warm', text: '✕ Too Warm >−2.2°C' },
+        ];
+
+  const nodes = items.map(({ zoneClass, text }) => {
+    const item = document.createElement('span');
+    item.className = 'legend-item';
+    const swatch = document.createElement('span');
+    swatch.className = `legend-swatch ${zoneClass}`;
+    swatch.setAttribute('aria-hidden', 'true');
+    item.append(swatch, document.createTextNode(text));
+    return item;
+  });
+
+  legend.replaceChildren(...nodes);
 }
 
 function renderProbeBar(): void {
@@ -330,7 +342,20 @@ function renderProbeBar(): void {
   const zone = classifySnowmaking(wbC);
   const prefix = state.hoverPoint ? 'Cursor' : 'Pinned what-if';
 
-  dom.probeText.innerHTML = `<strong>${prefix}:</strong> ${formatTemp(point.tempC, state.units, 1)} air · ${Math.round(point.rh)}% RH → <strong>${formatTemp(wbC, state.units, 1)} wet-bulb</strong> (${zone.symbol} ${zone.shortLabel})`;
+  const prefixEl = document.createElement('strong');
+  prefixEl.textContent = `${prefix}:`;
+
+  const wbEl = document.createElement('strong');
+  wbEl.textContent = `${formatTemp(wbC, state.units, 1)} wet-bulb`;
+
+  dom.probeText.replaceChildren(
+    prefixEl,
+    document.createTextNode(
+      ` ${formatTemp(point.tempC, state.units, 1)} air · ${Math.round(point.rh)}% RH → `,
+    ),
+    wbEl,
+    document.createTextNode(` (${zone.symbol} ${zone.shortLabel})`),
+  );
   dom.clearPinBtn.hidden = !state.pinnedPoint;
 }
 
@@ -376,7 +401,7 @@ function renderReferenceTable(): void {
     }
   }
 
-  dom.referenceTbody.innerHTML = '';
+  dom.referenceTbody.replaceChildren();
   for (const rh of [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]) {
     const tr = document.createElement('tr');
     const optC = maxDryBulbForThreshold(rh, ZONE_THRESHOLDS_C.optimalMaxC, elevM);
@@ -407,17 +432,32 @@ const shortDateFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-function parseDateKeyUtc(dateKey: string): Date {
-  const [year, month, day] = dateKey.split('-').map(Number);
-  return new Date(Date.UTC(year, (month || 1) - 1, day || 1, 12));
+function parseDateKeyUtc(dateKey: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day, 12));
+  if (
+    !Number.isFinite(date.getTime()) ||
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return date;
 }
 
 function formatShortDate(dateKey: string): string {
-  return shortDateFormatter.format(parseDateKeyUtc(dateKey));
+  const parsed = parseDateKeyUtc(dateKey);
+  return parsed ? shortDateFormatter.format(parsed) : dateKey;
 }
 
 function formatWeekday(dateKey: string): string {
-  return weekdayFormatter.format(parseDateKeyUtc(dateKey));
+  const parsed = parseDateKeyUtc(dateKey);
+  return parsed ? weekdayFormatter.format(parsed) : '';
 }
 
 function formatHourClock(isoLocal: string): string {
@@ -493,7 +533,7 @@ function renderTimeline(): void {
     dom.sliderReadout.textContent = state.weatherError ? 'Unavailable' : 'Loading…';
     dom.sliderReadout.classList.remove('is-forecast');
     dom.resetNowBtn.hidden = true;
-    dom.sliderDateTicks.innerHTML = '';
+    dom.sliderDateTicks.replaceChildren();
     return;
   }
 
@@ -522,7 +562,7 @@ function renderTimeline(): void {
   }
 
   const activeDateKey = active?.dateKey ?? todayKey;
-  dom.sliderDateTicks.innerHTML = '';
+  dom.sliderDateTicks.replaceChildren();
   for (const day of weather.daily) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -555,7 +595,7 @@ function renderTimeline(): void {
 }
 
 function renderDailyForecast(): void {
-  dom.dailyForecastList.innerHTML = '';
+  dom.dailyForecastList.replaceChildren();
   const weather = state.weather;
   if (!weather || weather.daily.length === 0) {
     return;
@@ -624,7 +664,7 @@ function renderNearbyChips(): void {
     return;
   }
   dom.nearbySection.hidden = false;
-  dom.nearbyChips.innerHTML = '';
+  dom.nearbyChips.replaceChildren();
 
   for (const item of state.nearest) {
     const btn = document.createElement('button');
@@ -677,7 +717,7 @@ function renderInspector(): void {
     dom.observationNote.textContent = '—';
     dom.observationNote.classList.remove('is-forecast');
     dom.windAdvisory.hidden = true;
-    dom.dailyForecastList.innerHTML = '';
+    dom.dailyForecastList.replaceChildren();
     return;
   }
 
@@ -863,6 +903,15 @@ function handleLocate(): void {
       dom.locateBtnLabel.textContent = 'Use My Location';
 
       const { latitude, longitude } = pos.coords;
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        Math.abs(latitude) > 90 ||
+        Math.abs(longitude) > 180
+      ) {
+        setFeedback('Received invalid coordinates from your device. Select a resort manually.', true);
+        return;
+      }
       state.userCoords = { lat: latitude, lon: longitude };
       const nearest = findNearestResorts(latitude, longitude, 5, state.packId);
       state.nearest = nearest;

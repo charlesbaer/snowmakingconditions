@@ -228,7 +228,7 @@ export class SnowmakingChart {
       this.svg,
     );
 
-    this.container.innerHTML = '';
+    this.container.replaceChildren();
     this.container.appendChild(this.svg);
 
     this.bindPointerEvents();
@@ -319,7 +319,7 @@ export class SnowmakingChart {
     if (cacheKey === this.staticCacheKey) return;
     this.staticCacheKey = cacheKey;
 
-    this.staticLayer.innerHTML = '';
+    this.staticLayer.replaceChildren();
 
     const clipped = el('g', { 'clip-path': 'url(#chart-plot-clip)' }, this.staticLayer);
 
@@ -703,7 +703,7 @@ export class SnowmakingChart {
   }
 
   private renderForecast(): void {
-    this.forecastLayer.innerHTML = '';
+    this.forecastLayer.replaceChildren();
     if (!this.state.showForecast || this.state.hourly.length < 2) {
       return;
     }
@@ -783,7 +783,7 @@ export class SnowmakingChart {
   }
 
   private renderMarkers(): void {
-    this.markerLayer.innerHTML = '';
+    this.markerLayer.replaceChildren();
 
     // Pinned what-if marker
     if (this.state.pinned) {
@@ -850,7 +850,7 @@ export class SnowmakingChart {
   }
 
   private renderHover(): void {
-    this.hoverLayer.innerHTML = '';
+    this.hoverLayer.replaceChildren();
     const pt = this.state.hover;
     if (!pt) return;
 

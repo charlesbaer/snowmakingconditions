@@ -89,5 +89,62 @@ describe('modular resort registry', () => {
         ],
       }),
     ).toThrow(/elevationFt/);
+
+    expect(() =>
+      validateResortPack({
+        packId: '__proto__',
+        country: 'XX',
+        label: 'Proto Pack',
+        resorts: [
+          {
+            id: 'xx-test',
+            name: 'Test',
+            stateOrRegion: 'XX',
+            subregion: 'Test',
+            lat: 40,
+            lon: -100,
+            elevationFt: { base: 1000, summit: 2000 },
+          },
+        ],
+      }),
+    ).toThrow(/packId/);
+
+    expect(() =>
+      validateResortPack({
+        packId: 'bad',
+        country: 'XX',
+        label: 'Bad Slug',
+        resorts: [
+          {
+            id: '<script>alert(1)</script>',
+            name: 'Test',
+            stateOrRegion: 'XX',
+            subregion: 'Test',
+            lat: 40,
+            lon: -100,
+            elevationFt: { base: 1000, summit: 2000 },
+          },
+        ],
+      }),
+    ).toThrow(/id/);
+
+    expect(() =>
+      validateResortPack({
+        packId: 'bad',
+        country: 'XX',
+        label: 'Long Name',
+        resorts: [
+          {
+            id: 'xx-long-name',
+            name: 'A'.repeat(101),
+            stateOrRegion: 'XX',
+            subregion: 'Test',
+            lat: 40,
+            lon: -100,
+            elevationFt: { base: 1000, summit: 2000 },
+          },
+        ],
+      }),
+    ).toThrow(/name/);
   });
 });

@@ -45,5 +45,16 @@ This app is 100% static (zero backend, zero API keys) and uses `base: './'` in `
 - **GitHub Pages** (workflow included at `.github/workflows/deploy-pages.yml`): Free for **public** repositories (private repositories require GitHub Pro to enable Pages). In repository settings, go to **Settings → Pages → Source: GitHub Actions**.
 - **Cloudflare Pages / Netlify / Vercel / Firebase Hosting**: All offer generous free tiers that deploy directly from a **private** GitHub repo using `npm run build` and output directory `dist`.
 
+## Security
+- **Strict CSP & Trusted Types**: Production builds inject a `<meta http-equiv="Content-Security-Policy">` policy via [vite.config.ts](vite.config.ts) restricting scripts, styles, fonts, images, and `connect-src` (`https://api.open-meteo.com` only) and enforcing `require-trusted-types-for 'script'`.
+- **Zero `innerHTML` & strict parsing**: All UI rendering uses safe DOM APIs (`createElement`, `textContent`, `replaceChildren`). Open-Meteo responses are validated for finite physical ranges, ISO timestamps, and safe timezone strings, with a 12s timeout and bounded cache. Resort packs enforce strict ID slugs, length limits, and reject prototype-pollution keys.
+- **Privacy & Referrer Hygiene**: Sends `no-referrer` on the document, Google Fonts links, and Open-Meteo fetches (`credentials: 'omit'`). Geolocation coordinates stay strictly in the browser and are never transmitted directly (only the selected resort's coordinates are queried).
+- **CI/CD Hardening**: GitHub Actions pins all actions to commit SHAs, disables `persist-credentials`, and scopes `pages: write`/`id-token: write` exclusively to the `deploy` job.
+- **Recommended HTTP-only headers** (not enforceable via `<meta>` on GitHub Pages — configure when deploying on Cloudflare Pages, Netlify, or Firebase Hosting):
+  - `Content-Security-Policy: frame-ancestors 'none'`
+  - `X-Frame-Options: DENY`
+  - `X-Content-Type-Options: nosniff`
+  - `Permissions-Policy: camera=(), microphone=(), geolocation=(self)`
+
 ## Attribution
 Weather data provided by [Open-Meteo](https://open-meteo.com/) under CC BY 4.0.
