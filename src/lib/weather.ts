@@ -438,6 +438,41 @@ export function buildDailyForecasts(
   return days;
 }
 
+export interface TimelineDaySpan {
+  day: DailySnowmakingForecast;
+  startFraction: number;
+  endFraction: number;
+  widthFraction: number;
+}
+
+/**
+ * Compute proportional slider track fractions [0..1] for each calendar day so
+ * every day button aligns directly beneath the slider offsets it represents.
+ */
+export function computeTimelineDaySpans(
+  daily: DailySnowmakingForecast[],
+  maxOffset: number,
+): TimelineDaySpan[] {
+  if (daily.length === 0) return [];
+  if (maxOffset <= 0 || daily.length === 1) {
+    return [{ day: daily[0], startFraction: 0, endFraction: 1, widthFraction: 1 }];
+  }
+
+  return daily.map((day, idx) => {
+    const startFraction = idx === 0 ? 0 : Math.max(0, (day.firstOffsetHours - 0.5) / maxOffset);
+    const endFraction =
+      idx === daily.length - 1
+        ? 1
+        : Math.min(1, (daily[idx + 1].firstOffsetHours - 0.5) / maxOffset);
+    return {
+      day,
+      startFraction,
+      endFraction,
+      widthFraction: Math.max(0, endFraction - startFraction),
+    };
+  });
+}
+
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function formatWindowStart(isoLocal: string, todayKey?: string): string {
@@ -638,7 +673,7 @@ export function parseOpenMeteoResponse(
     }
   }
 
-  const daily = buildDailyForecasts(hourly, 7);
+  const daily = buildDailyForecasts(hourly, 8);
 
   const first24 = hourly.slice(0, 24);
   const viableHoursCount = first24.filter((pt) => pt.assessment.viable).length;
