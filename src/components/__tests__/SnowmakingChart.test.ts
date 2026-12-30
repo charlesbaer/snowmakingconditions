@@ -132,4 +132,78 @@ describe('SnowmakingChart', () => {
     expect(forecastDots.length).toBeGreaterThan(0);
     expect(forecastLabels.length).toBeGreaterThan(0);
   });
+
+  it('places clustered forecast labels without overlapping other labels or dots', () => {
+    const container = new FakeElement('div') as unknown as HTMLElement;
+    const hourly = [];
+    // Dense cluster of 73 hours oscillating around 20°F (-6.7°C) and 60% RH
+    for (let i = 0; i <= 72; i++) {
+      const tempC = -6.7 + (i % 5) * 0.35;
+      const rh = 55 + (i % 4) * 3;
+      const wetBulbC = tempC - 1;
+      const day = String(30 + Math.floor(i / 24)).padStart(2, '0');
+      const hh = String(i % 24).padStart(2, '0');
+      hourly.push({
+        time: `2026-12-${day}T${hh}:00`,
+        dateKey: `2026-12-${day}`,
+        offsetHours: i,
+        tempC,
+        rh,
+        wetBulbC,
+        windKmh: 10,
+        weatherCode: 1,
+        weatherLabel: 'Clear',
+        assessment: classifySnowmaking(wetBulbC),
+      });
+    }
+
+    new SnowmakingChart(container, {
+      units: 'imperial',
+      elevationMeters: 500,
+      resortLabel: 'Seven Springs',
+      current: { tempC: hourly[0].tempC, rh: hourly[0].rh },
+      hourly,
+      showForecast: true,
+      activeOffsetHours: 0,
+      pinned: null,
+      hover: null,
+    });
+
+    const fake = container as unknown as FakeElement;
+    const labels = fake.querySelectorAll('.chart-forecast-label').map((el) => {
+      const x = Number(el.getAttribute('x'));
+      const y = Number(el.getAttribute('y'));
+      return { left: x - 17, top: y - 11, right: x + 17, bottom: y + 3, text: el.textContent };
+    });
+    const dots = [
+      ...fake.querySelectorAll('.chart-forecast-dot').map((el) => ({
+        x: Number(el.getAttribute('cx')),
+        y: Number(el.getAttribute('cy')),
+        r: 3.6,
+      })),
+      ...fake.querySelectorAll('.chart-forecast-dot-minor').map((el) => ({
+        x: Number(el.getAttribute('cx')),
+        y: Number(el.getAttribute('cy')),
+        r: 1.7,
+      })),
+    ];
+
+    // No two placed labels may overlap
+    for (let i = 0; i < labels.length; i++) {
+      for (let j = i + 1; j < labels.length; j++) {
+        const a = labels[i];
+        const b = labels[j];
+        const overlaps = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        expect(overlaps, `Labels ${a.text} and ${b.text} overlapped`).toBe(false);
+      }
+      // No placed label may overlap any forecast dot
+      const a = labels[i];
+      for (const dot of dots) {
+        const closestX = Math.max(a.left, Math.min(dot.x, a.right));
+        const closestY = Math.max(a.top, Math.min(dot.y, a.bottom));
+        const dist = Math.hypot(dot.x - closestX, dot.y - closestY);
+        expect(dist, `Label ${a.text} overlapped dot`).toBeGreaterThanOrEqual(dot.r);
+      }
+    }
+  });
 });

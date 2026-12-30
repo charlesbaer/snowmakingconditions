@@ -100,4 +100,11 @@ describe('psychrometrics', () => {
       }
     }
   });
+
+  it('does not describe optimal high-humidity conditions as dry', () => {
+    const assessment = classifySnowmaking(computeWetBulbC(fToC(15), 98, 0));
+    expect(assessment.id).toBe('optimal');
+    expect(assessment.summary).not.toMatch(/\bdry\b/i);
+    expect(assessment.snowQuality).not.toMatch(/\bdry\b/i);
+  });
 });
