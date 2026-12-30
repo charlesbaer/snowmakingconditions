@@ -26,6 +26,10 @@ import {
   formatWind,
 } from './lib/psychrometrics';
 import {
+  formatUnknownResortMessage,
+  resolveInitialResortSelection,
+} from './lib/resortLookup';
+import {
   HIGH_WIND_THRESHOLD_KMH,
   type ResortWeather,
   fetchResortWeather,
@@ -150,20 +154,14 @@ const dom = {
   liveAnnouncer: mustEl<HTMLElement>('live-announcer'),
 };
 
-function resolveInitialResortId(): string {
-  const params = new URLSearchParams(window.location.search);
-  const fromUrl = params.get('resort');
-  if (fromUrl && getResortById(fromUrl)) return fromUrl;
-
-  const fromStorage = readStorage(STORAGE_KEYS.resortId);
-  if (fromStorage && getResortById(fromStorage)) return fromStorage;
-
-  const fallback = getResortById(DEFAULT_RESORT_ID) ?? getAllResorts()[0];
-  return fallback.id;
-}
-
-const initialResortId = resolveInitialResortId();
+const initialSelection = resolveInitialResortSelection(
+  new URLSearchParams(window.location.search).get('resort'),
+  readStorage(STORAGE_KEYS.resortId),
+  DEFAULT_RESORT_ID,
+);
+const initialResortId = initialSelection.resortId;
 const initialPackId = getPackIdForResort(initialResortId) ?? 'us';
+let showingUnknownResortNotice = false;
 const savedUnits = readStorage(STORAGE_KEYS.units);
 const savedTheme = readStorage(STORAGE_KEYS.theme);
 const savedBand = readStorage(STORAGE_KEYS.band);
@@ -879,6 +877,10 @@ function selectResort(resortId: string): void {
   state.sliderOffset = 0;
   writeStorage(STORAGE_KEYS.resortId, resort.id);
   syncUrlResortParam();
+  if (showingUnknownResortNotice) {
+    setFeedback('');
+    showingUnknownResortNotice = false;
+  }
 
   // Ensure dropdowns reflect the selected resort
   const resortPack = getPackIdForResort(resort.id);
@@ -1090,6 +1092,15 @@ function init(): void {
   populateRegionSelect();
   populateResortSelect();
   syncUrlResortParam();
+  if (initialSelection.unknownRequestedResort) {
+    const notice = formatUnknownResortMessage(
+      initialSelection.unknownRequestedResort,
+      getActiveResort(),
+    );
+    setFeedback(notice, true);
+    announce(notice);
+    showingUnknownResortNotice = true;
+  }
   renderLegendUnits();
   renderProbeBar();
   renderReferenceTable();
