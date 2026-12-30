@@ -63,11 +63,19 @@ export interface DailySnowmakingForecast {
   bestAssessment: SnowmakingAssessment;
 }
 
+export interface SnowmakingWindow {
+  start: WeatherHourlyPoint;
+  durationHours: number;
+}
+
 export interface WeatherSummary {
   viableHoursCount: number;
   optimalHoursCount: number;
   bestHour: WeatherHourlyPoint | null;
   nextWindowStart: WeatherHourlyPoint | null;
+  nextWindow: SnowmakingWindow | null;
+  currentWindowDuration: number | null;
+  windowDescription: string;
   highWindAdvisory: boolean;
 }
 
@@ -229,6 +237,108 @@ export function buildDailyForecasts(
   return days;
 }
 
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export function formatWindowStart(isoLocal: string, todayKey?: string): string {
+  const parts = isoLocal.split('T');
+  if (parts.length < 2) return isoLocal;
+  const dateKey = parts[0];
+  const [hStr, mStr] = parts[1].split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return isoLocal;
+
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  const timeStr = m === 0 ? `${h12} ${suffix}` : `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+
+  let dayLabel = '';
+  if (todayKey && dateKey === todayKey) {
+    dayLabel = 'Today';
+  } else {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+    if (match) {
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      const day = Number(match[3]);
+      const utcDate = new Date(Date.UTC(year, month - 1, day, 12));
+      dayLabel = WEEKDAY_NAMES[utcDate.getUTCDay()] ?? dateKey;
+    } else {
+      dayLabel = dateKey;
+    }
+  }
+  return `${dayLabel} ${timeStr}`;
+}
+
+export function findNextSnowmakingWindow(
+  hourly: WeatherHourlyPoint[],
+  startIndex = 0,
+): SnowmakingWindow | null {
+  const startIdx = Math.max(0, startIndex);
+  const firstViableIdx = hourly.findIndex(
+    (pt, idx) => idx >= startIdx && pt.assessment.viable,
+  );
+  if (firstViableIdx === -1) {
+    return null;
+  }
+  let durationHours = 0;
+  while (
+    firstViableIdx + durationHours < hourly.length &&
+    hourly[firstViableIdx + durationHours].assessment.viable
+  ) {
+    durationHours++;
+  }
+  return {
+    start: hourly[firstViableIdx],
+    durationHours,
+  };
+}
+
+export function getActiveWindowDuration(
+  hourly: WeatherHourlyPoint[],
+  startIndex = 0,
+): number {
+  const startIdx = Math.max(0, startIndex);
+  if (startIdx >= hourly.length || !hourly[startIdx].assessment.viable) {
+    return 0;
+  }
+  let durationHours = 0;
+  while (
+    startIdx + durationHours < hourly.length &&
+    hourly[startIdx + durationHours].assessment.viable
+  ) {
+    durationHours++;
+  }
+  return durationHours;
+}
+
+export function formatSnowmakingWindowMessage(
+  isViable: boolean,
+  windowDuration: number | null,
+  nextWindow: SnowmakingWindow | null,
+  todayKey?: string,
+  isLive = true,
+): string {
+  if (isViable) {
+    const hours = windowDuration ?? 1;
+    const hoursLabel = hours === 1 ? 'hour' : 'hours';
+    return isLive
+      ? `Current window: about ${hours} ${hoursLabel} remaining`
+      : `Window lasts about ${hours} ${hoursLabel} from this time`;
+  }
+
+  if (nextWindow) {
+    const hours = nextWindow.durationHours;
+    const hoursLabel = hours === 1 ? 'hour' : 'hours';
+    const startStr = formatWindowStart(nextWindow.start.time, todayKey);
+    return `Next window: ${startStr}, about ${hours} ${hoursLabel}`;
+  }
+
+  return isLive
+    ? 'No snowmaking window in the 7-day forecast.'
+    : 'No snowmaking window in the remaining forecast.';
+}
+
 /**
  * Strictly validate and parse an untrusted Open-Meteo JSON response.
  */
@@ -338,9 +448,20 @@ export function parseOpenMeteoResponse(
       bestHour = pt;
     }
   }
-  const nextWindowStart = !currentAssessment.viable
-    ? first24.find((pt) => pt.assessment.viable) ?? null
+  const isCurrentViable = currentAssessment.viable;
+  const nextWindow = !isCurrentViable ? findNextSnowmakingWindow(hourly, 0) : null;
+  const nextWindowStart = nextWindow ? nextWindow.start : null;
+  const currentWindowDuration = isCurrentViable
+    ? Math.max(1, getActiveWindowDuration(hourly, 0))
     : null;
+  const todayKey = hourly[0]?.dateKey ?? currentTime.slice(0, 10);
+  const windowDescription = formatSnowmakingWindowMessage(
+    isCurrentViable,
+    currentWindowDuration,
+    nextWindow,
+    todayKey,
+    true,
+  );
 
   return {
     resortId: resort.id,
@@ -365,6 +486,9 @@ export function parseOpenMeteoResponse(
       optimalHoursCount,
       bestHour,
       nextWindowStart,
+      nextWindow,
+      currentWindowDuration,
+      windowDescription,
       highWindAdvisory: currentWindKmh >= HIGH_WIND_THRESHOLD_KMH,
     },
   };
