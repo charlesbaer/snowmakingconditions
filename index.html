@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <meta name="referrer" content="no-referrer" />
-    <title>Snowmaking Conditions — Wet-Bulb Chart &amp; Live Resort Weather</title>
+    <title>Snowmaking Conditions — Wet-Bulb Chart &amp; Resort Weather</title>
     <meta
       name="description"
-      content="Explore optimal snowmaking conditions across temperature and relative humidity with live wet-bulb weather data for US ski resorts."
+      content="Explore optimal snowmaking conditions across temperature and relative humidity with model-estimated wet-bulb weather data for US ski resorts."
     />
     <link
       rel="icon"
@@ -53,7 +53,7 @@
           </svg>
           <div>
             <h1 id="main-heading" class="site-title" tabindex="-1">Snowmaking Conditions</h1>
-            <p class="site-subtitle">Wet-bulb temperature &amp; humidity chart with live US resort weather</p>
+            <p class="site-subtitle">Wet-bulb temperature &amp; humidity chart with US resort weather model estimates</p>
           </div>
         </div>
 
@@ -109,6 +109,7 @@
         </div>
       </section>
 
+      <div id="resort-link-feedback" class="feedback-line is-error" role="alert" hidden></div>
       <div id="location-feedback" class="feedback-line" aria-live="polite" hidden></div>
 
       <!-- Primary 2-column Workspace -->
@@ -145,7 +146,7 @@
               <div class="timeline-header">
                 <div class="timeline-label-group">
                   <label for="forecast-slider" class="control-label">7-Day Forecast</label>
-                  <output id="slider-readout" for="forecast-slider" class="timeline-readout tabular">Now (Live)</output>
+                  <output id="slider-readout" for="forecast-slider" class="timeline-readout tabular">Now (Model)</output>
                 </div>
                 <button type="button" id="reset-now-btn" class="text-btn" hidden>Back to Now</button>
               </div>
@@ -157,7 +158,7 @@
                 max="168"
                 step="1"
                 value="0"
-                aria-valuetext="Now (Live)"
+                aria-valuetext="Now (Model)"
                 disabled
               />
               <div id="slider-date-ticks" class="timeline-ticks" role="group" aria-label="Jump to forecast date"></div>
@@ -169,14 +170,15 @@
           </figure>
         </section>
 
-        <!-- Right: Live Conditions Inspector -->
+        <!-- Right: Current Conditions Inspector -->
         <aside class="inspector-panel" aria-labelledby="inspector-heading">
           <div class="inspector-top">
             <div>
               <h2 id="inspector-heading" class="resort-name">Loading resort…</h2>
               <p class="resort-meta" id="resort-meta">—</p>
+              <p class="resort-note" id="resort-note" hidden></p>
             </div>
-            <button type="button" id="refresh-btn" class="icon-btn" aria-label="Refresh live weather">
+            <button type="button" id="refresh-btn" class="icon-btn" aria-label="Refresh weather data">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 12a9 9 0 1 1-2.64-6.36" />
                 <polyline points="21 3 21 9 15 9" />
@@ -218,6 +220,7 @@
             <p class="verdict-window" id="verdict-window" hidden></p>
             <p class="verdict-rec" id="verdict-rec"></p>
           </div>
+          <p class="verdict-disclaimer" id="verdict-disclaimer">Weather suitability only — does not indicate whether the resort is operating snowguns.</p>
 
           <!-- 2x2 Key Metrics -->
           <dl class="metrics-grid" aria-label="Current weather metrics">

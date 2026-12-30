@@ -12,6 +12,7 @@ import {
   getResortElevationMeters,
   getSubregions,
 } from './data/resorts';
+import { resolveInitialResort } from './data/resorts/selection';
 import { type ChartPoint, SnowmakingChart } from './components/SnowmakingChart';
 import {
   type SnowmakingAssessment,
@@ -33,7 +34,9 @@ import {
   findNextSnowmakingWindow,
   formatDataAge,
   formatSnowmakingWindowMessage,
+  formatUpdatedTime,
   getActiveWindowDuration,
+  isWeatherStale,
 } from './lib/weather';
 
 type ThemePreference = 'auto' | 'light' | 'dark';
@@ -109,6 +112,7 @@ const dom = {
   packSelect: mustEl<HTMLSelectElement>('pack-select'),
   regionSelect: mustEl<HTMLSelectElement>('region-select'),
   resortSelect: mustEl<HTMLSelectElement>('resort-select'),
+  resortLinkFeedback: mustEl<HTMLElement>('resort-link-feedback'),
   locateBtn: mustEl<HTMLButtonElement>('locate-btn'),
   locateBtnLabel: mustEl<HTMLElement>('locate-btn-label'),
   locationFeedback: mustEl<HTMLElement>('location-feedback'),
@@ -133,6 +137,7 @@ const dom = {
   clearPinBtn: mustEl<HTMLButtonElement>('clear-pin-btn'),
   resortName: mustEl<HTMLElement>('inspector-heading'),
   resortMeta: mustEl<HTMLElement>('resort-meta'),
+  resortNote: mustEl<HTMLElement>('resort-note'),
   verdictCard: mustEl<HTMLElement>('verdict-card'),
   verdictSymbol: mustEl<HTMLElement>('verdict-symbol'),
   verdictTitle: mustEl<HTMLElement>('verdict-title'),
@@ -153,19 +158,12 @@ const dom = {
   liveAnnouncer: mustEl<HTMLElement>('live-announcer'),
 };
 
-function resolveInitialResortId(): string {
-  const params = new URLSearchParams(window.location.search);
-  const fromUrl = params.get('resort');
-  if (fromUrl && getResortById(fromUrl)) return fromUrl;
-
-  const fromStorage = readStorage(STORAGE_KEYS.resortId);
-  if (fromStorage && getResortById(fromStorage)) return fromStorage;
-
-  const fallback = getResortById(DEFAULT_RESORT_ID) ?? getAllResorts()[0];
-  return fallback.id;
-}
-
-const initialResortId = resolveInitialResortId();
+const initialResort = resolveInitialResort(
+  new URLSearchParams(window.location.search).get('resort'),
+  readStorage(STORAGE_KEYS.resortId),
+  DEFAULT_RESORT_ID,
+);
+const initialResortId = initialResort.resortId;
 const initialPackId = getPackIdForResort(initialResortId) ?? 'us';
 const savedUnits = readStorage(STORAGE_KEYS.units);
 const savedTheme = readStorage(STORAGE_KEYS.theme);
@@ -563,9 +561,9 @@ function renderTimeline(): void {
     dom.forecastSlider.setAttribute('aria-valuetext', label);
     dom.resetNowBtn.hidden = false;
   } else {
-    dom.sliderReadout.textContent = 'Now (Live)';
+    dom.sliderReadout.textContent = 'Now (Model)';
     dom.sliderReadout.classList.remove('is-forecast');
-    dom.forecastSlider.setAttribute('aria-valuetext', 'Now (Live)');
+    dom.forecastSlider.setAttribute('aria-valuetext', 'Now (Model)');
     dom.resetNowBtn.hidden = true;
   }
 
@@ -696,6 +694,8 @@ function renderInspector(): void {
   const distEntry = state.nearest.find((n) => n.resort.id === resort.id);
   const distPart = distEntry ? ` · ${formatDistance(distEntry.distanceKm, state.units)} away` : '';
   dom.resortMeta.textContent = `${resort.stateOrRegion} · ${resort.subregion} · ${bandLabel} ${formatElevation(elevM, state.units)}${distPart}`;
+  dom.resortNote.textContent = resort.notes ?? '';
+  dom.resortNote.hidden = !resort.notes;
 
   dom.chartElevationNote.textContent = `Iso-wet-bulb contours adjusted for ${resort.name} ${bandLabel.toLowerCase()} elevation (${formatElevation(elevM, state.units)}).`;
 
@@ -771,16 +771,22 @@ function renderInspector(): void {
   dom.metricWind.textContent = formatWind(active.windKmh, state.units);
 
   const tzLabel = active.timezone ? ` (${active.timezone})` : '';
-  const ageSuffix = state.weatherError
+  const isStale = isWeatherStale(state.weather);
+  const updatedStr = formatUpdatedTime(state.weather.fetchedAtMs);
+  const freshnessPart = state.weatherError
     ? ` · Last updated ${formatDataAge(state.weather.fetchedAtMs)}`
-    : '';
+    : updatedStr
+      ? ` · Updated ${updatedStr}${isStale ? ' (stale)' : ''}`
+      : '';
+
   if (active.isLive) {
-    dom.observationNote.textContent = `${active.weatherLabel} · Observed ${formatHourClock(active.time)}${tzLabel}${ageSuffix}`;
+    dom.observationNote.textContent = `${active.weatherLabel} · Model estimate for ${formatHourClock(active.time)}${tzLabel}${freshnessPart}`;
     dom.observationNote.classList.remove('is-forecast');
   } else {
-    dom.observationNote.textContent = `Forecast · ${active.weatherLabel} · ${formatFullDateTime(active.time, active.dateKey === todayKey)} (+${active.offsetHours}h)${tzLabel}${ageSuffix}`;
+    dom.observationNote.textContent = `Forecast · ${active.weatherLabel} · ${formatFullDateTime(active.time, active.dateKey === todayKey)} (+${active.offsetHours}h)${tzLabel}${freshnessPart}`;
     dom.observationNote.classList.add('is-forecast');
   }
+  dom.observationNote.classList.toggle('is-stale', isStale);
 
   dom.windAdvisory.hidden = active.windKmh < HIGH_WIND_THRESHOLD_KMH;
   renderDailyForecast();
@@ -911,6 +917,9 @@ function selectResort(resortId: string): void {
   if (!resort) return;
 
   state.resortId = resort.id;
+  dom.resortLinkFeedback.hidden = true;
+  dom.resortLinkFeedback.textContent = '';
+  dom.resortSelect.removeAttribute('aria-describedby');
   state.sliderOffset = 0;
   writeStorage(STORAGE_KEYS.resortId, resort.id);
   syncUrlResortParam();
@@ -1094,7 +1103,7 @@ dom.forecastSlider.addEventListener('input', () => {
 
 dom.resetNowBtn.addEventListener('click', () => {
   setSliderOffset(0);
-  announce('Returned to current live resort conditions.');
+  announce('Returned to current model estimate.');
 });
 
 dom.refreshBtn.addEventListener('click', () => {
@@ -1111,6 +1120,35 @@ dom.clearPinBtn.addEventListener('click', () => {
   syncChart();
 });
 
+function checkAndRefreshIfStale(): void {
+  if (state.weatherLoading) return;
+  if (!state.weather) {
+    void loadWeather();
+    return;
+  }
+  if (isWeatherStale(state.weather)) {
+    void loadWeather(true);
+  } else {
+    renderInspector();
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    checkAndRefreshIfStale();
+  }
+});
+
+window.addEventListener('focus', () => {
+  checkAndRefreshIfStale();
+});
+
+window.setInterval(() => {
+  if (document.visibilityState === 'visible') {
+    checkAndRefreshIfStale();
+  }
+}, 60_000);
+
 // Initial Bootstrap
 function init(): void {
   applyTheme();
@@ -1124,7 +1162,15 @@ function init(): void {
   populatePackSelect();
   populateRegionSelect();
   populateResortSelect();
-  syncUrlResortParam();
+  if (initialResort.unknownLinkedResort) {
+    // Keep the unresolved shared link until the visitor chooses a valid resort.
+    dom.resortLinkFeedback.hidden = false;
+    dom.resortLinkFeedback.textContent =
+      `The resort in this link was not found. Showing ${getActiveResort().name} instead. Choose another resort from the dropdown.`;
+    dom.resortSelect.setAttribute('aria-describedby', 'resort-link-feedback');
+  } else {
+    syncUrlResortParam();
+  }
   renderLegendUnits();
   renderProbeBar();
   renderReferenceTable();

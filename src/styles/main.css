@@ -1244,6 +1244,21 @@ input[type='range'].timeline-slider:focus-visible {
   color: var(--text-muted);
 }
 
+.verdict-disclaimer {
+  margin: -0.45rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.resort-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  color: var(--accent);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
 /* 2x2 Metrics Grid */
 .metrics-grid {
   display: grid;
@@ -1283,6 +1298,10 @@ input[type='range'].timeline-slider:focus-visible {
 .observation-note.is-forecast {
   color: var(--accent);
   font-weight: 600;
+}
+
+.observation-note.is-stale {
+  color: var(--zone-warm-ink);
 }
 
 .advisory-note {

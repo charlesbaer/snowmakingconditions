@@ -31,7 +31,8 @@ export const SNOWMAKING_ZONES: Record<SnowmakingZoneId, SnowmakingAssessment> = 
     shortLabel: 'Optimal',
     symbol: '✦',
     summary: 'Prime cold, dry wet-bulb conditions for maximum snow output.',
-    recommendation: 'Full-capacity production across high-efficiency and fan guns.',
+    recommendation:
+      'Prime snowmaking weather — resorts with snowmaking can build base quickly when guns are running.',
     snowQuality: 'Dry, light chalky snow',
     viable: true,
   },
@@ -41,7 +42,8 @@ export const SNOWMAKING_ZONES: Record<SnowmakingZoneId, SnowmakingAssessment> = 
     shortLabel: 'Good',
     symbol: '●',
     summary: 'Reliable evaporative cooling supports steady snow production.',
-    recommendation: 'Run snowmaking systems normally with standard water-to-air ratios.',
+    recommendation:
+      'Favorable snowmaking weather — resorts with snowmaking can steadily refresh trails and build base.',
     snowQuality: 'Firm, packable snow',
     viable: true,
   },
@@ -51,7 +53,8 @@ export const SNOWMAKING_ZONES: Record<SnowmakingZoneId, SnowmakingAssessment> = 
     shortLabel: 'Marginal',
     symbol: '▲',
     summary: 'Near the upper wet-bulb limit; droplets freeze slowly.',
-    recommendation: 'Reduced water flow required; expect lower output and wetter piles.',
+    recommendation:
+      'Borderline snowmaking weather — output is slower and snow can come out denser or wetter.',
     snowQuality: 'Dense, wet base snow',
     viable: true,
   },
@@ -61,7 +64,8 @@ export const SNOWMAKING_ZONES: Record<SnowmakingZoneId, SnowmakingAssessment> = 
     shortLabel: 'Too Warm',
     symbol: '✕',
     summary: 'Evaporative cooling cannot drop droplets cold enough to freeze.',
-    recommendation: 'Hold off on snowmaking until wet-bulb temperature falls to 28°F (−2.2°C) or lower.',
+    recommendation:
+      'Too warm for snowguns to freeze droplets; wet-bulb needs to drop to 28°F (−2.2°C) or lower.',
     snowQuality: 'Liquid / slush risk',
     viable: false,
   },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classifySnowmaking, fToC } from '../psychrometrics';
 import {
+  CACHE_TTL_MS,
   type WeatherHourlyPoint,
   WeatherFetchError,
   buildDailyForecasts,
@@ -10,8 +11,10 @@ import {
   findNextSnowmakingWindow,
   formatDataAge,
   formatSnowmakingWindowMessage,
+  formatUpdatedTime,
   formatWindowStart,
   getActiveWindowDuration,
+  isWeatherStale,
   parseOpenMeteoResponse,
 } from '../weather';
 
@@ -210,6 +213,36 @@ describe('parseOpenMeteoResponse', () => {
     expect(parsed.hourly[0].time).toBe('2026-12-29T01:00');
     expect(parsed.hourly[0].windKmh).toBe(0);
     expect(parsed.hourly[0].weatherCode).toBe(73);
+  });
+
+  it('determines whether weather data is stale based on CACHE_TTL_MS', () => {
+    const parsed = parseOpenMeteoResponse(
+      {
+        current: {
+          time: '2026-12-29T01:00',
+          temperature_2m: -5,
+          relative_humidity_2m: 70,
+        },
+      },
+      sampleResort,
+      'mid',
+      1_000_000,
+    );
+
+    // 5 minutes later: fresh
+    expect(isWeatherStale(parsed, 1_000_000 + 5 * 60 * 1000)).toBe(false);
+    // Exactly at CACHE_TTL_MS (10 minutes later): stale
+    expect(isWeatherStale(parsed, 1_000_000 + CACHE_TTL_MS)).toBe(true);
+    // 5 hours later: stale
+    expect(isWeatherStale(parsed, 1_000_000 + 5 * 3600 * 1000)).toBe(true);
+  });
+
+  it('formats last updated time into local 12-hour clock format', () => {
+    const date = new Date(2026, 11, 29, 18, 5); // 6:05 PM local
+    expect(formatUpdatedTime(date.getTime())).toBe('6:05 PM');
+    const morning = new Date(2026, 11, 29, 9, 30); // 9:30 AM local
+    expect(formatUpdatedTime(morning.getTime())).toBe('9:30 AM');
+    expect(formatUpdatedTime(Number.NaN)).toBe('');
   });
 
   it('computes next window across full forecast (beyond 24 hours) when currently too warm', () => {

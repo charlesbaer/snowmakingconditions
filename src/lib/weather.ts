@@ -11,7 +11,7 @@ import {
 
 export const HIGH_WIND_THRESHOLD_KMH = 40; // ~25 mph
 
-const CACHE_TTL_MS = 10 * 60 * 1000;
+export const CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 60;
 const FETCH_TIMEOUT_MS = 12_000;
 const MAX_FORECAST_POINTS = 169; // 0..168 (Now through +7 days)
@@ -274,6 +274,20 @@ export function formatDataAge(fetchedAtMs: number, nowMs = Date.now()): string {
   const hours = Math.floor(mins / 60);
   if (hours === 1) return '1 hour ago';
   return `${hours} hours ago`;
+}
+
+export function isWeatherStale(weather: ResortWeather, nowMs = Date.now()): boolean {
+  return nowMs - weather.fetchedAtMs >= CACHE_TTL_MS;
+}
+
+export function formatUpdatedTime(timestampMs: number): string {
+  const d = new Date(timestampMs);
+  if (!Number.isFinite(d.getTime())) return '';
+  const h = d.getHours();
+  const m = d.getMinutes();
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
 }
 
 /**
