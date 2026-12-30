@@ -1551,14 +1551,6 @@ input[type='range'].timeline-slider:focus-visible {
   font-weight: 600;
 }
 
-.footer-note code {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  padding: 0.1rem 0.35rem;
-  border-radius: 4px;
-  background-color: var(--surface-subtle);
-}
-
 /* Responsive breakpoints */
 @media (max-width: 980px) {
   .workspace-grid {
