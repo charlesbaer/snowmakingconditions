@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { classifySnowmaking, fToC } from '../psychrometrics';
 import {
   type WeatherHourlyPoint,
+  WeatherFetchError,
   buildDailyForecasts,
+  clearWeatherCache,
+  describeWeatherError,
+  fetchResortWeather,
   findNextSnowmakingWindow,
+  formatDataAge,
   formatSnowmakingWindowMessage,
   formatWindowStart,
   getActiveWindowDuration,
@@ -384,5 +389,72 @@ describe('Snowmaking Window Helpers', () => {
     expect(formatSnowmakingWindowMessage(false, null, null, '2026-12-29', true)).toBe(
       'No snowmaking window in the 7-day forecast.',
     );
+  });
+});
+
+describe('weather errors and data age', () => {
+  it('formats plain-language errors without raw HTTP codes and hides retry on rate limit', () => {
+    const rateLimit = describeWeatherError(new WeatherFetchError('Rate limit', 'rate-limit', 429));
+    expect(rateLimit.kind).toBe('rate-limit');
+    expect(rateLimit.showRetry).toBe(false);
+    expect(rateLimit.message).not.toMatch(/HTTP|429/i);
+    expect(rateLimit.message).toMatch(/wait a few minutes/i);
+
+    const server = describeWeatherError(new WeatherFetchError('Server error', 'server', 503));
+    expect(server.kind).toBe('server');
+    expect(server.showRetry).toBe(true);
+    expect(server.message).not.toMatch(/HTTP|503/i);
+
+    const timeout = describeWeatherError(new DOMException('Timed out', 'TimeoutError'));
+    expect(timeout.kind).toBe('timeout');
+    expect(timeout.showRetry).toBe(true);
+
+    const network = describeWeatherError(new TypeError('Failed to fetch'));
+    expect(network.kind).toBe('network');
+    expect(network.showRetry).toBe(true);
+
+    const invalid = describeWeatherError(new WeatherFetchError('Bad JSON', 'invalid-data'));
+    expect(invalid.kind).toBe('invalid-data');
+    expect(invalid.showRetry).toBe(true);
+  });
+
+  it('rejects with WeatherFetchError rate-limit on HTTP 429 from fetchResortWeather', async () => {
+    const originalFetch = globalThis.fetch;
+    clearWeatherCache();
+    globalThis.fetch = async () =>
+      new Response('Too Many Requests', { status: 429, statusText: 'Too Many Requests' });
+    try {
+      await expect(
+        fetchResortWeather(
+          {
+            id: 'us-pa-seven-springs',
+            name: 'Seven Springs',
+            stateOrRegion: 'PA',
+            subregion: 'Mid-Atlantic & Southeast',
+            lat: 40.0231,
+            lon: -79.2977,
+            elevationFt: { base: 2240, summit: 2994 },
+          },
+          'mid',
+          { forceRefresh: true },
+        ),
+      ).rejects.toMatchObject({
+        name: 'WeatherFetchError',
+        kind: 'rate-limit',
+        status: 429,
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+      clearWeatherCache();
+    }
+  });
+
+  it('formats data age accurately across seconds, minutes, and hours', () => {
+    const base = 1_000_000_000;
+    expect(formatDataAge(base, base + 20_000)).toBe('just now');
+    expect(formatDataAge(base, base + 60_000)).toBe('1 minute ago');
+    expect(formatDataAge(base, base + 15 * 60_000)).toBe('15 minutes ago');
+    expect(formatDataAge(base, base + 60 * 60_000)).toBe('1 hour ago');
+    expect(formatDataAge(base, base + 3 * 60 * 60_000)).toBe('3 hours ago');
   });
 });

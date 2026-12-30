@@ -28,8 +28,10 @@ import {
 import {
   HIGH_WIND_THRESHOLD_KMH,
   type ResortWeather,
+  describeWeatherError,
   fetchResortWeather,
   findNextSnowmakingWindow,
+  formatDataAge,
   formatSnowmakingWindowMessage,
   getActiveWindowDuration,
 } from './lib/weather';
@@ -57,6 +59,7 @@ interface AppState {
   weather: ResortWeather | null;
   weatherLoading: boolean;
   weatherError: string | null;
+  weatherErrorCanRetry: boolean;
   userCoords: { lat: number; lon: number } | null;
   nearest: NearestResortResult[];
   hoverPoint: ChartPoint | null;
@@ -181,6 +184,7 @@ const state: AppState = {
   weather: null,
   weatherLoading: false,
   weatherError: null,
+  weatherErrorCanRetry: true,
   userCoords: null,
   nearest: [],
   hoverPoint: null,
@@ -701,17 +705,25 @@ function renderInspector(): void {
   if (state.weatherError) {
     dom.weatherError.hidden = false;
     dom.weatherErrorText.textContent = state.weatherError;
+    dom.retryBtn.hidden = !state.weatherErrorCanRetry;
   } else {
     dom.weatherError.hidden = true;
+    dom.retryBtn.hidden = false;
   }
 
   const active = getActivePoint();
-  if (state.weatherLoading || !state.weather || !active) {
+  const hasMatchingWeather =
+    state.weather !== null &&
+    state.weather.resortId === resort.id &&
+    state.weather.band === state.band;
+  if (!hasMatchingWeather || !state.weather || !active) {
     dom.verdictCard.className = 'verdict-card zone-loading';
     dom.verdictSymbol.textContent = '⋯';
     dom.verdictTitle.textContent = state.weatherError ? 'Weather unavailable' : 'Fetching weather…';
     dom.verdictSummary.textContent = state.weatherError
-      ? 'You can still explore the interactive chart or click Retry.'
+      ? state.weatherErrorCanRetry
+        ? 'You can still explore the interactive chart or click Retry.'
+        : 'You can still explore the interactive chart while waiting.'
       : `Loading current conditions for ${resort.name}.`;
     dom.verdictWindow.textContent = '';
     dom.verdictWindow.hidden = true;
@@ -759,11 +771,14 @@ function renderInspector(): void {
   dom.metricWind.textContent = formatWind(active.windKmh, state.units);
 
   const tzLabel = active.timezone ? ` (${active.timezone})` : '';
+  const ageSuffix = state.weatherError
+    ? ` · Last updated ${formatDataAge(state.weather.fetchedAtMs)}`
+    : '';
   if (active.isLive) {
-    dom.observationNote.textContent = `${active.weatherLabel} · Observed ${formatHourClock(active.time)}${tzLabel}`;
+    dom.observationNote.textContent = `${active.weatherLabel} · Observed ${formatHourClock(active.time)}${tzLabel}${ageSuffix}`;
     dom.observationNote.classList.remove('is-forecast');
   } else {
-    dom.observationNote.textContent = `Forecast · ${active.weatherLabel} · ${formatFullDateTime(active.time, active.dateKey === todayKey)} (+${active.offsetHours}h)${tzLabel}`;
+    dom.observationNote.textContent = `Forecast · ${active.weatherLabel} · ${formatFullDateTime(active.time, active.dateKey === todayKey)} (+${active.offsetHours}h)${tzLabel}${ageSuffix}`;
     dom.observationNote.classList.add('is-forecast');
   }
 
@@ -822,6 +837,7 @@ function syncChart(): void {
 
 async function loadWeather(forceRefresh = false): Promise<void> {
   const resort = getActiveResort();
+  const band = state.band;
   const mySeq = ++fetchSequence;
 
   if (activeAbortController) {
@@ -830,13 +846,22 @@ async function loadWeather(forceRefresh = false): Promise<void> {
   const controller = new AbortController();
   activeAbortController = controller;
 
+  const isSameTarget =
+    state.weather !== null && state.weather.resortId === resort.id && state.weather.band === band;
+  if (!isSameTarget) {
+    state.weather = null;
+    state.sliderOffset = 0;
+  }
+
   state.weatherLoading = true;
   state.weatherError = null;
+  state.weatherErrorCanRetry = true;
+  dom.refreshBtn.classList.add('is-spinning');
   renderTimeline();
   renderInspector();
 
   try {
-    const weather = await fetchResortWeather(resort, state.band, {
+    const weather = await fetchResortWeather(resort, band, {
       signal: controller.signal,
       forceRefresh,
     });
@@ -849,6 +874,7 @@ async function loadWeather(forceRefresh = false): Promise<void> {
     );
     state.weatherLoading = false;
     state.weatherError = null;
+    state.weatherErrorCanRetry = true;
     renderTimeline();
     renderInspector();
     syncChart();
@@ -860,14 +886,23 @@ async function loadWeather(forceRefresh = false): Promise<void> {
     if (err instanceof DOMException && err.name === 'AbortError') return;
     if (mySeq !== fetchSequence) return;
 
-    state.weather = null;
-    state.sliderOffset = 0;
+    const described = describeWeatherError(err);
     state.weatherLoading = false;
-    state.weatherError =
-      err instanceof Error ? err.message : 'Unable to reach weather service right now.';
+    state.weatherErrorCanRetry = described.showRetry;
+    if (isSameTarget && state.weather) {
+      state.weatherError = `Couldn't refresh weather. ${described.message} Showing forecast from ${formatDataAge(state.weather.fetchedAtMs)}.`;
+    } else {
+      state.weather = null;
+      state.sliderOffset = 0;
+      state.weatherError = described.message;
+    }
     renderTimeline();
     renderInspector();
     syncChart();
+  } finally {
+    if (mySeq === fetchSequence) {
+      dom.refreshBtn.classList.remove('is-spinning');
+    }
   }
 }
 
