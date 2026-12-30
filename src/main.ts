@@ -29,6 +29,8 @@ import {
   HIGH_WIND_THRESHOLD_KMH,
   type ResortWeather,
   fetchResortWeather,
+  formatUpdatedTime,
+  isWeatherStale,
 } from './lib/weather';
 
 type ThemePreference = 'auto' | 'light' | 'dark';
@@ -555,9 +557,9 @@ function renderTimeline(): void {
     dom.forecastSlider.setAttribute('aria-valuetext', label);
     dom.resetNowBtn.hidden = false;
   } else {
-    dom.sliderReadout.textContent = 'Now (Live)';
+    dom.sliderReadout.textContent = 'Now (Model)';
     dom.sliderReadout.classList.remove('is-forecast');
-    dom.forecastSlider.setAttribute('aria-valuetext', 'Now (Live)');
+    dom.forecastSlider.setAttribute('aria-valuetext', 'Now (Model)');
     dom.resetNowBtn.hidden = true;
   }
 
@@ -735,13 +737,18 @@ function renderInspector(): void {
 
   const tzLabel = active.timezone ? ` (${active.timezone})` : '';
   const todayKey = state.weather.hourly[0]?.dateKey ?? active.dateKey;
+  const isStale = isWeatherStale(state.weather);
+  const updatedStr = formatUpdatedTime(state.weather.fetchedAtMs);
+  const updatedPart = updatedStr ? ` · Updated ${updatedStr}${isStale ? ' (stale)' : ''}` : '';
+
   if (active.isLive) {
-    dom.observationNote.textContent = `${active.weatherLabel} · Observed ${formatHourClock(active.time)}${tzLabel}`;
+    dom.observationNote.textContent = `${active.weatherLabel} · Model estimate for ${formatHourClock(active.time)}${tzLabel}${updatedPart}`;
     dom.observationNote.classList.remove('is-forecast');
   } else {
-    dom.observationNote.textContent = `Forecast · ${active.weatherLabel} · ${formatFullDateTime(active.time, active.dateKey === todayKey)} (+${active.offsetHours}h)${tzLabel}`;
+    dom.observationNote.textContent = `Forecast · ${active.weatherLabel} · ${formatFullDateTime(active.time, active.dateKey === todayKey)} (+${active.offsetHours}h)${tzLabel}${updatedPart}`;
     dom.observationNote.classList.add('is-forecast');
   }
+  dom.observationNote.classList.toggle('is-stale', isStale);
 
   dom.windAdvisory.hidden = active.windKmh < HIGH_WIND_THRESHOLD_KMH;
   renderDailyForecast();
@@ -1035,7 +1042,7 @@ dom.forecastSlider.addEventListener('input', () => {
 
 dom.resetNowBtn.addEventListener('click', () => {
   setSliderOffset(0);
-  announce('Returned to current live resort conditions.');
+  announce('Returned to current model estimate.');
 });
 
 dom.refreshBtn.addEventListener('click', () => {
@@ -1051,6 +1058,35 @@ dom.clearPinBtn.addEventListener('click', () => {
   renderProbeBar();
   syncChart();
 });
+
+function checkAndRefreshIfStale(): void {
+  if (state.weatherLoading) return;
+  if (!state.weather) {
+    void loadWeather();
+    return;
+  }
+  if (isWeatherStale(state.weather)) {
+    void loadWeather(true);
+  } else {
+    renderInspector();
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    checkAndRefreshIfStale();
+  }
+});
+
+window.addEventListener('focus', () => {
+  checkAndRefreshIfStale();
+});
+
+window.setInterval(() => {
+  if (document.visibilityState === 'visible') {
+    checkAndRefreshIfStale();
+  }
+}, 60_000);
 
 // Initial Bootstrap
 function init(): void {
