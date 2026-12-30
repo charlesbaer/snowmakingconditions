@@ -458,7 +458,9 @@ export class SnowmakingChart {
       this.staticLayer,
     );
     wbHeader.textContent =
-      this.state.units === 'imperial' ? 'Wet-Bulb Contours (°F)' : 'Wet-Bulb Contours (°C)';
+      this.state.units === 'imperial'
+        ? 'Constant Wet-Bulb Lines (°F)'
+        : 'Constant Wet-Bulb Lines (°C)';
 
     const topLabels: Array<{ x: number; text: string; emphasized: boolean }> = [];
     for (const contour of this.bounds.contours) {

@@ -5,8 +5,11 @@ import {
   buildDailyForecasts,
   findNextSnowmakingWindow,
   formatSnowmakingWindowMessage,
+  formatTimezoneShort,
   formatWindowStart,
   getActiveWindowDuration,
+  getChartCaptionText,
+  getProbeHintText,
   parseOpenMeteoResponse,
 } from '../weather';
 
@@ -384,5 +387,29 @@ describe('Snowmaking Window Helpers', () => {
     expect(formatSnowmakingWindowMessage(false, null, null, '2026-12-29', true)).toBe(
       'No snowmaking window in the 7-day forecast.',
     );
+  });
+});
+
+describe('timezone and touch copy helpers', () => {
+  it('formats common IANA timezones as familiar short labels and handles fallbacks', () => {
+    const ref = new Date('2026-12-30T12:00:00Z');
+    expect(formatTimezoneShort('America/New_York', ref)).toBe('ET');
+    expect(formatTimezoneShort('America/Chicago', ref)).toBe('CT');
+    expect(formatTimezoneShort('America/Denver', ref)).toBe('MT');
+    expect(formatTimezoneShort('America/Los_Angeles', ref)).toBe('PT');
+    expect(formatTimezoneShort('America/Anchorage', ref)).toBe('AKT');
+    expect(formatTimezoneShort('Local', ref)).toBe('Local');
+    expect(formatTimezoneShort('Invalid/Zone', ref)).toBe('Invalid/Zone');
+  });
+
+  it('uses tap wording on touch devices and move/click wording on pointer devices', () => {
+    expect(getProbeHintText(true)).toMatch(/tap/i);
+    expect(getProbeHintText(true)).not.toMatch(/move over|click/i);
+    expect(getProbeHintText(false)).toMatch(/move over/i);
+    expect(getProbeHintText(false)).toMatch(/click/i);
+
+    expect(getChartCaptionText(true)).toMatch(/tap/i);
+    expect(getChartCaptionText(true)).not.toMatch(/\bclick\b/i);
+    expect(getChartCaptionText(false)).toMatch(/\bclick\b/i);
   });
 });
