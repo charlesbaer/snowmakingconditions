@@ -13,6 +13,7 @@ import {
   getSubregions,
 } from './data/resorts';
 import { resolveInitialResort } from './data/resorts/selection';
+import { HourlyTimeline } from './components/HourlyTimeline';
 import { type ChartPoint, SnowmakingChart } from './components/SnowmakingChart';
 import {
   type SnowmakingAssessment,
@@ -124,6 +125,7 @@ const dom = {
   bandSummit: mustEl<HTMLInputElement>('band-summit'),
   forecastToggle: mustEl<HTMLInputElement>('forecast-toggle'),
   forecastSlider: mustEl<HTMLInputElement>('forecast-slider'),
+  hourlyTimeline: mustEl<HTMLElement>('hourly-timeline'),
   sliderReadout: mustEl<HTMLOutputElement>('slider-readout'),
   resetNowBtn: mustEl<HTMLButtonElement>('reset-now-btn'),
   sliderDateTicks: mustEl<HTMLElement>('slider-date-ticks'),
@@ -540,6 +542,12 @@ function syncSliderCssVars(slider: HTMLInputElement): void {
   slider.style.setProperty('--control-value', slider.value || '0');
 }
 
+const hourlyTimelineControl = new HourlyTimeline(dom.hourlyTimeline, {
+  onSelectOffset(offset) {
+    setSliderOffset(offset);
+  },
+});
+
 function renderTimeline(): void {
   const weather = state.weather;
   if (!weather || weather.hourly.length === 0) {
@@ -551,11 +559,13 @@ function renderTimeline(): void {
     dom.sliderReadout.classList.remove('is-forecast');
     dom.resetNowBtn.hidden = true;
     dom.sliderDateTicks.replaceChildren();
+    hourlyTimelineControl.update([], 0, state.units);
     return;
   }
 
   const maxOffset = Math.max(0, weather.hourly.length - 1);
   state.sliderOffset = Math.max(0, Math.min(state.sliderOffset, maxOffset));
+  hourlyTimelineControl.update(weather.hourly, state.sliderOffset, state.units);
 
   dom.forecastSlider.disabled = false;
   dom.forecastSlider.min = '0';
