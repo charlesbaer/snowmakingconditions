@@ -113,7 +113,40 @@
 
       <!-- Primary 2-column Workspace -->
       <div class="workspace-grid">
-        <!-- Left: Interactive Psychrometric Chart -->
+        <!-- Resort Summary & Verdict (first on mobile, top-right on desktop) -->
+        <section class="inspector-summary" aria-labelledby="inspector-heading">
+          <div class="inspector-top">
+            <div>
+              <h2 id="inspector-heading" class="resort-name">Loading resort…</h2>
+              <p class="resort-meta" id="resort-meta">—</p>
+            </div>
+            <button type="button" id="refresh-btn" class="icon-btn" aria-label="Refresh live weather">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Error / Loading Status -->
+          <div id="weather-error" class="error-banner" role="alert" hidden>
+            <p id="weather-error-text"></p>
+            <button type="button" id="retry-btn" class="btn btn-secondary">Retry</button>
+          </div>
+
+          <!-- Verdict Banner -->
+          <div id="verdict-card" class="verdict-card zone-loading" aria-live="polite">
+            <div class="verdict-head">
+              <span class="verdict-symbol" id="verdict-symbol" aria-hidden="true">⋯</span>
+              <strong class="verdict-title" id="verdict-title">Fetching weather…</strong>
+            </div>
+            <p class="verdict-summary" id="verdict-summary">Contacting Open-Meteo for current resort conditions.</p>
+            <p class="verdict-window" id="verdict-window" hidden></p>
+            <p class="verdict-rec" id="verdict-rec"></p>
+          </div>
+        </section>
+
+        <!-- Interactive Psychrometric Chart -->
         <section class="chart-panel" aria-labelledby="chart-heading">
           <div class="panel-header">
             <div>
@@ -169,21 +202,8 @@
           </figure>
         </section>
 
-        <!-- Right: Live Conditions Inspector -->
-        <aside class="inspector-panel" aria-labelledby="inspector-heading">
-          <div class="inspector-top">
-            <div>
-              <h2 id="inspector-heading" class="resort-name">Loading resort…</h2>
-              <p class="resort-meta" id="resort-meta">—</p>
-            </div>
-            <button type="button" id="refresh-btn" class="icon-btn" aria-label="Refresh live weather">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                <polyline points="21 3 21 9 15 9" />
-              </svg>
-            </button>
-          </div>
-
+        <!-- Conditions Controls, Metrics & Forecast Details -->
+        <aside class="inspector-panel" aria-label="Resort conditions and forecast details">
           <!-- Elevation Band & Forecast Overlay Toggles -->
           <div class="inspector-controls">
             <fieldset class="segmented-control segmented-full" id="band-toggle">
@@ -200,23 +220,6 @@
               <input type="checkbox" id="forecast-toggle" checked />
               <span>Show +72h forecast path</span>
             </label>
-          </div>
-
-          <!-- Error / Loading Status -->
-          <div id="weather-error" class="error-banner" role="alert" hidden>
-            <p id="weather-error-text"></p>
-            <button type="button" id="retry-btn" class="btn btn-secondary">Retry</button>
-          </div>
-
-          <!-- Verdict Banner -->
-          <div id="verdict-card" class="verdict-card zone-loading" aria-live="polite">
-            <div class="verdict-head">
-              <span class="verdict-symbol" id="verdict-symbol" aria-hidden="true">⋯</span>
-              <strong class="verdict-title" id="verdict-title">Fetching weather…</strong>
-            </div>
-            <p class="verdict-summary" id="verdict-summary">Contacting Open-Meteo for current resort conditions.</p>
-            <p class="verdict-window" id="verdict-window" hidden></p>
-            <p class="verdict-rec" id="verdict-rec"></p>
           </div>
 
           <!-- 2x2 Key Metrics -->

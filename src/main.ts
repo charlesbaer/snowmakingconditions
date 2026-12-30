@@ -25,6 +25,7 @@ import {
   formatTempShort,
   formatWind,
 } from './lib/psychrometrics';
+import { scrollIntoViewIfNeeded } from './lib/viewport';
 import {
   HIGH_WIND_THRESHOLD_KMH,
   type ResortWeather,
@@ -647,6 +648,10 @@ function renderDailyForecast(): void {
       announce(
         `Showing ${dateSpan.textContent} coldest window around ${formatHourClock(day.bestHour.time)}: ${day.bestAssessment.label}.`,
       );
+      const prefersReducedMotion = Boolean(
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+      );
+      scrollIntoViewIfNeeded(dom.verdictCard, window.innerHeight, prefersReducedMotion);
     });
 
     li.appendChild(btn);
