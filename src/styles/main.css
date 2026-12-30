@@ -820,14 +820,6 @@ body {
   fill: var(--zone-warm-ink);
 }
 
-.chart-forecast-path {
-  fill: none;
-  stroke: var(--text);
-  stroke-width: 1.8;
-  stroke-dasharray: 4 4;
-  opacity: 0.55;
-}
-
 .chart-forecast-dot {
   fill: var(--surface);
   stroke: var(--text);
