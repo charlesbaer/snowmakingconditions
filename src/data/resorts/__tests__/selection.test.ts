@@ -12,8 +12,13 @@ describe('initial resort selection', () => {
     });
   });
   it('flags an unknown link while selecting the valid default', () => {
-    expect(resolveInitialResort('us-pa-hidden-valley', null, DEFAULT)).toEqual({
+    expect(resolveInitialResort('unknown-test-resort', null, DEFAULT)).toEqual({
       resortId: DEFAULT, unknownLinkedResort: true,
+    });
+  });
+  it('resolves newly added catalog resorts such as Hidden Valley from link', () => {
+    expect(resolveInitialResort('us-pa-hidden-valley', null, DEFAULT)).toEqual({
+      resortId: 'us-pa-hidden-valley', unknownLinkedResort: false,
     });
   });
   it('flags an unknown link even when a different valid resort was saved', () => {

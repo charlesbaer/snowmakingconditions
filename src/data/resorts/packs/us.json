@@ -275,6 +275,33 @@
       "elevationFt": { "base": 2240, "summit": 2994 }
     },
     {
+      "id": "us-pa-hidden-valley",
+      "name": "Hidden Valley Resort",
+      "stateOrRegion": "PA",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 40.058,
+      "lon": -79.2583,
+      "elevationFt": { "base": 2405, "summit": 2875 }
+    },
+    {
+      "id": "us-pa-laurel-mountain",
+      "name": "Laurel Mountain",
+      "stateOrRegion": "PA",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 40.1565,
+      "lon": -79.1678,
+      "elevationFt": { "base": 2000, "summit": 2800 }
+    },
+    {
+      "id": "us-pa-blue-knob",
+      "name": "Blue Knob",
+      "stateOrRegion": "PA",
+      "subregion": "Mid-Atlantic & Southeast",
+      "lat": 40.2886,
+      "lon": -78.564,
+      "elevationFt": { "base": 2074, "summit": 3146 }
+    },
+    {
       "id": "us-pa-liberty",
       "name": "Liberty Mountain",
       "stateOrRegion": "PA",

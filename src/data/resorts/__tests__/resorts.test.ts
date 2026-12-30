@@ -156,4 +156,20 @@ describe('modular resort registry', () => {
       expect(resort?.notes).toMatch(/does not have snowmaking/i);
     }
   });
+
+  it('includes newly added Pennsylvania resorts with valid coordinates and elevations', () => {
+    const resorts = getAllResorts('us');
+    const paResortIds = ['us-pa-hidden-valley', 'us-pa-laurel-mountain', 'us-pa-blue-knob'];
+    for (const id of paResortIds) {
+      const resort = resorts.find((r) => r.id === id);
+      expect(resort).toBeDefined();
+      expect(resort?.stateOrRegion).toBe('PA');
+      expect(resort?.subregion).toBe('Mid-Atlantic & Southeast');
+      expect(resort!.elevationFt.summit).toBeGreaterThan(resort!.elevationFt.base);
+      expect(resort!.lat).toBeGreaterThan(39);
+      expect(resort!.lat).toBeLessThan(42);
+      expect(resort!.lon).toBeGreaterThan(-80);
+      expect(resort!.lon).toBeLessThan(-75);
+    }
+  });
 });
