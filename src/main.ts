@@ -28,6 +28,7 @@ import {
 import {
   HIGH_WIND_THRESHOLD_KMH,
   type ResortWeather,
+  computeTimelineDaySpans,
   fetchResortWeather,
   findNextSnowmakingWindow,
   formatSnowmakingWindowMessage,
@@ -566,15 +567,21 @@ function renderTimeline(): void {
   }
 
   const activeDateKey = active?.dateKey ?? todayKey;
+  const spans = computeTimelineDaySpans(weather.daily, maxOffset);
   dom.sliderDateTicks.replaceChildren();
-  for (const day of weather.daily) {
+  for (let i = 0; i < spans.length; i++) {
+    const span = spans[i];
+    const day = span.day;
+    const isNarrowEdge = span.widthFraction < 0.08;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'tick-btn';
+    if (isNarrowEdge && i === 0) btn.classList.add('tick-btn-edge-start');
+    if (isNarrowEdge && i === spans.length - 1) btn.classList.add('tick-btn-edge-end');
+    btn.style.setProperty('--day-span', (span.widthFraction * 100).toFixed(4));
     btn.setAttribute('aria-pressed', String(day.dateKey === activeDateKey));
 
     const targetOffset = day.isToday ? 0 : day.bestHour.offsetHours;
-    const shortTitle = day.isToday ? 'Today' : `${formatWeekday(day.dateKey)} ${Number(day.dateKey.slice(8, 10))}`;
     btn.setAttribute(
       'aria-label',
       day.isToday
@@ -587,7 +594,19 @@ function renderTimeline(): void {
     dot.setAttribute('aria-hidden', 'true');
 
     const text = document.createElement('span');
-    text.textContent = shortTitle;
+    if (isNarrowEdge) {
+      text.textContent = day.isToday ? 'Now' : formatWeekday(day.dateKey);
+    } else if (day.isToday) {
+      text.textContent = 'Today';
+    } else {
+      const weekdaySpan = document.createElement('span');
+      weekdaySpan.textContent = formatWeekday(day.dateKey);
+      const dayNumSpan = document.createElement('span');
+      dayNumSpan.className = 'tick-day-num';
+      dayNumSpan.textContent = ` ${Number(day.dateKey.slice(8, 10))}`;
+      text.appendChild(weekdaySpan);
+      text.appendChild(dayNumSpan);
+    }
 
     btn.appendChild(dot);
     btn.appendChild(text);

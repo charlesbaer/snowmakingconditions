@@ -3,6 +3,7 @@ import { classifySnowmaking, fToC } from '../psychrometrics';
 import {
   type WeatherHourlyPoint,
   buildDailyForecasts,
+  computeTimelineDaySpans,
   findNextSnowmakingWindow,
   formatSnowmakingWindowMessage,
   formatWindowStart,
@@ -384,5 +385,83 @@ describe('Snowmaking Window Helpers', () => {
     expect(formatSnowmakingWindowMessage(false, null, null, '2026-12-29', true)).toBe(
       'No snowmaking window in the 7-day forecast.',
     );
+  });
+});
+
+describe('computeTimelineDaySpans', () => {
+  it('covers all 8 reachable calendar days and aligns every offset including +42h Thu 12 PM', () => {
+    const startUtc = Date.UTC(2026, 11, 29, 18, 0, 0); // Tue Dec 29 18:00
+    const times: string[] = [];
+    const temps: number[] = [];
+    const rhs: number[] = [];
+    const winds: number[] = [];
+    const codes: number[] = [];
+
+    for (let i = 0; i <= 168; i++) {
+      const iso = new Date(startUtc + i * 3600 * 1000).toISOString().slice(0, 16);
+      times.push(iso);
+      temps.push(-5);
+      rhs.push(70);
+      winds.push(10);
+      codes.push(1);
+    }
+
+    const parsed = parseOpenMeteoResponse(
+      {
+        current: {
+          time: times[0],
+          temperature_2m: -5,
+          relative_humidity_2m: 70,
+          wind_speed_10m: 10,
+          weather_code: 1,
+        },
+        hourly: {
+          time: times,
+          temperature_2m: temps,
+          relative_humidity_2m: rhs,
+          wind_speed_10m: winds,
+          weather_code: codes,
+        },
+      },
+      {
+        id: 'us-pa-seven-springs',
+        name: 'Seven Springs',
+        stateOrRegion: 'PA',
+        subregion: 'Mid-Atlantic & Southeast',
+        lat: 40.0231,
+        lon: -79.2977,
+        elevationFt: { base: 2240, summit: 2994 },
+      },
+      'mid',
+    );
+
+    expect(parsed.daily).toHaveLength(8);
+    expect(parsed.daily[0].dateKey).toBe('2026-12-29');
+    expect(parsed.daily[7].dateKey).toBe('2027-01-05');
+
+    const maxOffset = parsed.hourly.length - 1;
+    expect(maxOffset).toBe(168);
+    const spans = computeTimelineDaySpans(parsed.daily, maxOffset);
+    expect(spans).toHaveLength(8);
+
+    const totalWidth = spans.reduce((sum, s) => sum + s.widthFraction, 0);
+    expect(totalWidth).toBeCloseTo(1.0, 6);
+
+    // Every offset 0..168 must sit within its own calendar day's proportional span
+    for (const pt of parsed.hourly) {
+      const frac = pt.offsetHours / maxOffset;
+      const matchingSpan = spans.find((s) => s.day.dateKey === pt.dateKey);
+      expect(matchingSpan).toBeDefined();
+      expect(frac).toBeGreaterThanOrEqual(matchingSpan!.startFraction - 1e-9);
+      expect(frac).toBeLessThanOrEqual(matchingSpan!.endFraction + 1e-9);
+    }
+
+    // Offset +42 is 2026-12-31T12:00 (Thu 12 PM); verify it falls in Thu Dec 31, not Wed Dec 30
+    expect(parsed.hourly[42].time).toBe('2026-12-31T12:00');
+    const wedSpan = spans.find((s) => s.day.dateKey === '2026-12-30')!;
+    const thuSpan = spans.find((s) => s.day.dateKey === '2026-12-31')!;
+    expect(42 / 168).toBeGreaterThan(wedSpan.endFraction);
+    expect(42 / 168).toBeGreaterThanOrEqual(thuSpan.startFraction);
+    expect(42 / 168).toBeLessThanOrEqual(thuSpan.endFraction);
   });
 });
