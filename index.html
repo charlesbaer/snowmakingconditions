@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <meta name="referrer" content="no-referrer" />
-    <title>Snowmaking Conditions — Wet-Bulb Chart &amp; Live Resort Weather</title>
+    <title>Snowmaking Conditions — Wet-Bulb Chart &amp; Resort Weather</title>
     <meta
       name="description"
-      content="Explore optimal snowmaking conditions across temperature and relative humidity with live wet-bulb weather data for US ski resorts."
+      content="Explore optimal snowmaking conditions across temperature and relative humidity with model-estimated wet-bulb weather data for US ski resorts."
     />
     <link
       rel="icon"
@@ -53,7 +53,7 @@
           </svg>
           <div>
             <h1 id="main-heading" class="site-title" tabindex="-1">Snowmaking Conditions</h1>
-            <p class="site-subtitle">Wet-bulb temperature &amp; humidity chart with live US resort weather</p>
+            <p class="site-subtitle">Wet-bulb temperature &amp; humidity chart with US resort weather model estimates</p>
           </div>
         </div>
 
@@ -109,11 +109,47 @@
         </div>
       </section>
 
+      <div id="resort-link-feedback" class="feedback-line is-error" role="alert" hidden></div>
       <div id="location-feedback" class="feedback-line" aria-live="polite" hidden></div>
 
       <!-- Primary 2-column Workspace -->
       <div class="workspace-grid">
-        <!-- Left: Interactive Psychrometric Chart -->
+        <!-- Resort Summary & Verdict (first on mobile, top-right on desktop) -->
+        <section class="inspector-summary" aria-labelledby="inspector-heading">
+          <div class="inspector-top">
+            <div>
+              <h2 id="inspector-heading" class="resort-name">Loading resort…</h2>
+              <p class="resort-meta" id="resort-meta">—</p>
+              <p class="resort-note" id="resort-note" hidden></p>
+            </div>
+            <button type="button" id="refresh-btn" class="icon-btn" aria-label="Refresh weather data">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Error / Loading Status -->
+          <div id="weather-error" class="error-banner" role="alert" hidden>
+            <p id="weather-error-text"></p>
+            <button type="button" id="retry-btn" class="btn btn-secondary">Retry</button>
+          </div>
+
+          <!-- Verdict Banner -->
+          <div id="verdict-card" class="verdict-card zone-loading" aria-live="polite">
+            <div class="verdict-head">
+              <span class="verdict-symbol" id="verdict-symbol" aria-hidden="true">⋯</span>
+              <strong class="verdict-title" id="verdict-title">Fetching weather…</strong>
+            </div>
+            <p class="verdict-summary" id="verdict-summary">Contacting Open-Meteo for current resort conditions.</p>
+            <p class="verdict-window" id="verdict-window" hidden></p>
+            <p class="verdict-rec" id="verdict-rec"></p>
+          </div>
+          <p class="verdict-disclaimer" id="verdict-disclaimer">Weather suitability only — does not indicate whether the resort is operating snowguns.</p>
+        </section>
+
+        <!-- Interactive Psychrometric Chart -->
         <section class="chart-panel" aria-labelledby="chart-heading">
           <div class="panel-header">
             <div>
@@ -121,7 +157,7 @@
               <p class="panel-meta" id="chart-elevation-note">Calculated at standard sea-level pressure</p>
             </div>
             <div class="legend-strip" aria-label="Snowmaking zone legend">
-              <span class="legend-item"><span class="legend-swatch zone-optimal" aria-hidden="true"></span>✦ Optimal ≤20°F wb</span>
+              <span class="legend-item"><span class="legend-swatch zone-optimal" aria-hidden="true"></span>✦ Optimal ≤20°F wet-bulb</span>
               <span class="legend-item"><span class="legend-swatch zone-good" aria-hidden="true"></span>● Good 20–25°F</span>
               <span class="legend-item"><span class="legend-swatch zone-marginal" aria-hidden="true"></span>▲ Marginal 25–28°F</span>
               <span class="legend-item"><span class="legend-swatch zone-too-warm" aria-hidden="true"></span>✕ Too Warm &gt;28°F</span>
@@ -145,10 +181,11 @@
               <div class="timeline-header">
                 <div class="timeline-label-group">
                   <label for="forecast-slider" class="control-label">7-Day Forecast</label>
-                  <output id="slider-readout" for="forecast-slider" class="timeline-readout tabular">Now (Live)</output>
+                  <output id="slider-readout" for="forecast-slider" class="timeline-readout tabular">Now (Model)</output>
                 </div>
                 <button type="button" id="reset-now-btn" class="text-btn" hidden>Back to Now</button>
               </div>
+              <div id="hourly-timeline" class="hourly-timeline" hidden></div>
               <input
                 type="range"
                 id="forecast-slider"
@@ -157,33 +194,20 @@
                 max="168"
                 step="1"
                 value="0"
-                aria-valuetext="Now (Live)"
+                aria-valuetext="Now (Model)"
                 disabled
               />
               <div id="slider-date-ticks" class="timeline-ticks" role="group" aria-label="Jump to forecast date"></div>
             </div>
 
-            <figcaption class="chart-caption">
+            <figcaption id="chart-caption" class="chart-caption">
               Solid lines show constant wet-bulb temperature adjusted for the active resort elevation. Scrub the 7-day slider or click anywhere on the grid to test conditions.
             </figcaption>
           </figure>
         </section>
 
-        <!-- Right: Live Conditions Inspector -->
-        <aside class="inspector-panel" aria-labelledby="inspector-heading">
-          <div class="inspector-top">
-            <div>
-              <h2 id="inspector-heading" class="resort-name">Loading resort…</h2>
-              <p class="resort-meta" id="resort-meta">—</p>
-            </div>
-            <button type="button" id="refresh-btn" class="icon-btn" aria-label="Refresh live weather">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                <polyline points="21 3 21 9 15 9" />
-              </svg>
-            </button>
-          </div>
-
+        <!-- Conditions Controls, Metrics & Forecast Details -->
+        <aside class="inspector-panel" aria-label="Resort conditions and forecast details">
           <!-- Elevation Band & Forecast Overlay Toggles -->
           <div class="inspector-controls">
             <fieldset class="segmented-control segmented-full" id="band-toggle">
@@ -200,23 +224,6 @@
               <input type="checkbox" id="forecast-toggle" checked />
               <span>Show +72h forecast path</span>
             </label>
-          </div>
-
-          <!-- Error / Loading Status -->
-          <div id="weather-error" class="error-banner" role="alert" hidden>
-            <p id="weather-error-text"></p>
-            <button type="button" id="retry-btn" class="btn btn-secondary">Retry</button>
-          </div>
-
-          <!-- Verdict Banner -->
-          <div id="verdict-card" class="verdict-card zone-loading" aria-live="polite">
-            <div class="verdict-head">
-              <span class="verdict-symbol" id="verdict-symbol" aria-hidden="true">⋯</span>
-              <strong class="verdict-title" id="verdict-title">Fetching weather…</strong>
-            </div>
-            <p class="verdict-summary" id="verdict-summary">Contacting Open-Meteo for current resort conditions.</p>
-            <p class="verdict-window" id="verdict-window" hidden></p>
-            <p class="verdict-rec" id="verdict-rec"></p>
           </div>
 
           <!-- 2x2 Key Metrics -->
@@ -248,9 +255,9 @@
             <span>High wind speeds (25+ mph / 40+ km/h) can blow plumes off-trail and reduce snowmaking efficiency.</span>
           </div>
 
-          <!-- 5-Day Day-by-Date Snowmaking Forecast -->
+          <!-- 7-Day Day-by-Date Snowmaking Forecast -->
           <div class="daily-box" aria-labelledby="daily-heading">
-            <h3 id="daily-heading" class="sub-heading">5-Day Forecast</h3>
+            <h3 id="daily-heading" class="sub-heading">7-Day Forecast</h3>
             <p class="daily-hint">Select a day to jump to its coldest snowmaking window.</p>
             <ul id="daily-forecast-list" class="daily-list"></ul>
           </div>
@@ -277,9 +284,9 @@
               <thead>
                 <tr>
                   <th scope="col">Relative Humidity</th>
-                  <th scope="col">Optimal (≤ 20°F wb)</th>
-                  <th scope="col">Good (≤ 25°F wb)</th>
-                  <th scope="col">Marginal (≤ 28°F wb)</th>
+                  <th scope="col">Optimal (≤ 20°F wet-bulb)</th>
+                  <th scope="col">Good (≤ 25°F wet-bulb)</th>
+                  <th scope="col">Marginal (≤ 28°F wet-bulb)</th>
                 </tr>
               </thead>
               <tbody id="reference-tbody"></tbody>

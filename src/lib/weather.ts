@@ -5,13 +5,15 @@ import {
 } from '../data/resorts';
 import {
   type SnowmakingAssessment,
+  SNOWMAKING_ZONES,
   classifySnowmaking,
   computeWetBulbC,
 } from './psychrometrics';
 
 export const HIGH_WIND_THRESHOLD_KMH = 40; // ~25 mph
+export const DAILY_ZONE_MIN_HOURS = 3;
 
-const CACHE_TTL_MS = 10 * 60 * 1000;
+export const CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 60;
 const FETCH_TIMEOUT_MS = 12_000;
 const MAX_FORECAST_POINTS = 169; // 0..168 (Now through +7 days)
@@ -173,6 +175,102 @@ export function clearWeatherCache(): void {
   weatherCache.clear();
 }
 
+export function isWeatherStale(weather: ResortWeather, nowMs = Date.now()): boolean {
+  return nowMs - weather.fetchedAtMs >= CACHE_TTL_MS;
+}
+
+export function formatUpdatedTime(timestampMs: number): string {
+  const d = new Date(timestampMs);
+  if (!Number.isFinite(d.getTime())) return '';
+  const h = d.getHours();
+  const m = d.getMinutes();
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
+/**
+ * Format an IANA timezone (e.g. "America/New_York") into a concise familiar label (e.g. "ET").
+ */
+export function formatTimezoneShort(
+  ianaTimezone: string,
+  referenceDate = new Date(),
+): string {
+  if (!ianaTimezone || ianaTimezone === 'Local') {
+    return ianaTimezone || 'Local';
+  }
+  try {
+    const genericParts = new Intl.DateTimeFormat('en-US', {
+      timeZone: ianaTimezone,
+      timeZoneName: 'shortGeneric',
+    }).formatToParts(referenceDate);
+    const genericVal = genericParts.find((p) => p.type === 'timeZoneName')?.value;
+    if (genericVal && genericVal.length <= 8) {
+      return genericVal;
+    }
+
+    const shortParts = new Intl.DateTimeFormat('en-US', {
+      timeZone: ianaTimezone,
+      timeZoneName: 'short',
+    }).formatToParts(referenceDate);
+    const shortVal = shortParts.find((p) => p.type === 'timeZoneName')?.value;
+    if (shortVal) {
+      return shortVal;
+    }
+  } catch {
+    // Fall back safely to the raw label when Intl does not recognize the zone.
+  }
+  return ianaTimezone;
+}
+
+export function getProbeHintText(isTouch: boolean): string {
+  return isTouch
+    ? 'Tap the chart to inspect wet-bulb temperature and pin a what-if test point.'
+    : 'Move over the chart to inspect wet-bulb temperature, or click to pin a what-if test point.';
+}
+
+export function getChartCaptionText(isTouch: boolean): string {
+  return isTouch
+    ? 'Solid lines show constant wet-bulb temperature adjusted for the active resort elevation. Scrub the 7-day slider or tap anywhere on the grid to test conditions.'
+    : 'Solid lines show constant wet-bulb temperature adjusted for the active resort elevation. Scrub the 7-day slider or click anywhere on the grid to test conditions.';
+}
+
+/**
+ * Require at least `minHours` (capped at the number of hours available in the day)
+ * at or better than a snowmaking zone before awarding that day's badge.
+ */
+export function classifyDailyAssessment(
+  points: WeatherHourlyPoint[],
+  minHours = DAILY_ZONE_MIN_HOURS,
+): SnowmakingAssessment {
+  if (points.length === 0) {
+    return SNOWMAKING_ZONES['too-warm'];
+  }
+  const required = Math.min(minHours, points.length);
+  let atLeastOptimal = 0;
+  let atLeastGood = 0;
+  let atLeastMarginal = 0;
+
+  for (const pt of points) {
+    const id = pt.assessment.id;
+    if (id === 'optimal') {
+      atLeastOptimal += 1;
+      atLeastGood += 1;
+      atLeastMarginal += 1;
+    } else if (id === 'good') {
+      atLeastGood += 1;
+      atLeastMarginal += 1;
+    } else if (id === 'marginal') {
+      atLeastMarginal += 1;
+    }
+  }
+
+  if (atLeastOptimal >= required) return SNOWMAKING_ZONES.optimal;
+  if (atLeastGood >= required) return SNOWMAKING_ZONES.good;
+  if (atLeastMarginal >= required) return SNOWMAKING_ZONES.marginal;
+  return SNOWMAKING_ZONES['too-warm'];
+}
+
 /**
  * Group an ordered hourly forecast timeline into calendar-day snowmaking summaries.
  * Assumes `hourly` starts at the current local hour (index 0 defines "Today").
@@ -230,7 +328,7 @@ export function buildDailyForecasts(
       maxWetBulbC,
       bestHour,
       firstOffsetHours: points[0].offsetHours,
-      bestAssessment: classifySnowmaking(minWetBulbC),
+      bestAssessment: classifyDailyAssessment(points),
     });
   }
 

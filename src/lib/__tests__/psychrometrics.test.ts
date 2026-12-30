@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SNOWMAKING_ZONES,
   ZONE_THRESHOLDS_C,
   cToF,
   classifySnowmaking,
@@ -82,5 +83,28 @@ describe('psychrometrics', () => {
     expect(classifySnowmaking(fToC(28.0)).id).toBe('marginal');
     expect(classifySnowmaking(fToC(28.2)).id).toBe('too-warm');
     expect(classifySnowmaking(fToC(40.0)).id).toBe('too-warm');
+  });
+
+  it('writes snowmaking zone recommendations for skiers rather than operators', () => {
+    const operatorPhrases = [
+      /run snowmaking systems/i,
+      /water-to-air/i,
+      /hold off on snowmaking/i,
+      /reduced water flow required/i,
+      /full-capacity production/i,
+    ];
+    for (const zone of Object.values(SNOWMAKING_ZONES)) {
+      expect(zone.recommendation.trim().length).toBeGreaterThan(0);
+      for (const pattern of operatorPhrases) {
+        expect(zone.recommendation).not.toMatch(pattern);
+      }
+    }
+  });
+
+  it('does not describe optimal high-humidity conditions as dry', () => {
+    const assessment = classifySnowmaking(computeWetBulbC(fToC(15), 98, 0));
+    expect(assessment.id).toBe('optimal');
+    expect(assessment.summary).not.toMatch(/\bdry\b/i);
+    expect(assessment.snowQuality).not.toMatch(/\bdry\b/i);
   });
 });

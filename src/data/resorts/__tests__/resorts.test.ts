@@ -147,4 +147,13 @@ describe('modular resort registry', () => {
       }),
     ).toThrow(/name/);
   });
+
+  it('records no-snowmaking notes for verified natural-snow-only resorts', () => {
+    const resorts = getAllResorts('us');
+    for (const id of ['us-mi-mount-bohemia', 'us-wa-mt-baker']) {
+      const resort = resorts.find((r) => r.id === id);
+      expect(resort).toBeDefined();
+      expect(resort?.notes).toMatch(/does not have snowmaking/i);
+    }
+  });
 });
