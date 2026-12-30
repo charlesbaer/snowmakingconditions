@@ -188,6 +188,52 @@ export function formatUpdatedTime(timestampMs: number): string {
 }
 
 /**
+ * Format an IANA timezone (e.g. "America/New_York") into a concise familiar label (e.g. "ET").
+ */
+export function formatTimezoneShort(
+  ianaTimezone: string,
+  referenceDate = new Date(),
+): string {
+  if (!ianaTimezone || ianaTimezone === 'Local') {
+    return ianaTimezone || 'Local';
+  }
+  try {
+    const genericParts = new Intl.DateTimeFormat('en-US', {
+      timeZone: ianaTimezone,
+      timeZoneName: 'shortGeneric',
+    }).formatToParts(referenceDate);
+    const genericVal = genericParts.find((p) => p.type === 'timeZoneName')?.value;
+    if (genericVal && genericVal.length <= 8) {
+      return genericVal;
+    }
+
+    const shortParts = new Intl.DateTimeFormat('en-US', {
+      timeZone: ianaTimezone,
+      timeZoneName: 'short',
+    }).formatToParts(referenceDate);
+    const shortVal = shortParts.find((p) => p.type === 'timeZoneName')?.value;
+    if (shortVal) {
+      return shortVal;
+    }
+  } catch {
+    // Fall back safely to the raw label when Intl does not recognize the zone.
+  }
+  return ianaTimezone;
+}
+
+export function getProbeHintText(isTouch: boolean): string {
+  return isTouch
+    ? 'Tap the chart to inspect wet-bulb temperature and pin a what-if test point.'
+    : 'Move over the chart to inspect wet-bulb temperature, or click to pin a what-if test point.';
+}
+
+export function getChartCaptionText(isTouch: boolean): string {
+  return isTouch
+    ? 'Solid lines show constant wet-bulb temperature adjusted for the active resort elevation. Scrub the 7-day slider or tap anywhere on the grid to test conditions.'
+    : 'Solid lines show constant wet-bulb temperature adjusted for the active resort elevation. Scrub the 7-day slider or click anywhere on the grid to test conditions.';
+}
+
+/**
  * Group an ordered hourly forecast timeline into calendar-day snowmaking summaries.
  * Assumes `hourly` starts at the current local hour (index 0 defines "Today").
  */
