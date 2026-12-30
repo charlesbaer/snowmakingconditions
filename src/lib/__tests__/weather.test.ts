@@ -4,7 +4,11 @@ import {
   CACHE_TTL_MS,
   type WeatherHourlyPoint,
   buildDailyForecasts,
+  findNextSnowmakingWindow,
+  formatSnowmakingWindowMessage,
   formatUpdatedTime,
+  formatWindowStart,
+  getActiveWindowDuration,
   isWeatherStale,
   parseOpenMeteoResponse,
 } from '../weather';
@@ -234,5 +238,184 @@ describe('parseOpenMeteoResponse', () => {
     const morning = new Date(2026, 11, 29, 9, 30); // 9:30 AM local
     expect(formatUpdatedTime(morning.getTime())).toBe('9:30 AM');
     expect(formatUpdatedTime(Number.NaN)).toBe('');
+  });
+
+  it('computes next window across full forecast (beyond 24 hours) when currently too warm', () => {
+    // Current is 5°C (too warm) at 2026-12-29T12:00
+    // Hours 0..27 are too warm (5°C)
+    // Hours 28..36 (Wed 4 PM..Wed midnight, 9 hours) are -5°C (viable)
+    const times: string[] = [];
+    const temps: number[] = [];
+    const rhs: number[] = [];
+    const winds: number[] = [];
+    const codes: number[] = [];
+
+    for (let i = 0; i < 48; i++) {
+      const day = i < 12 ? '29' : i < 36 ? '30' : '31';
+      const hour = (12 + i) % 24;
+      times.push(`2026-12-${day}T${String(hour).padStart(2, '0')}:00`);
+      // Viable from i = 28 to 36 (9 hours)
+      temps.push(i >= 28 && i <= 36 ? -5 : 5);
+      rhs.push(80);
+      winds.push(10);
+      codes.push(1);
+    }
+
+    const parsed = parseOpenMeteoResponse(
+      {
+        current: {
+          time: '2026-12-29T12:00',
+          temperature_2m: 5,
+          relative_humidity_2m: 80,
+          wind_speed_10m: 10,
+          weather_code: 1,
+        },
+        hourly: {
+          time: times,
+          temperature_2m: temps,
+          relative_humidity_2m: rhs,
+          wind_speed_10m: winds,
+          weather_code: codes,
+        },
+      },
+      sampleResort,
+      'mid',
+    );
+
+    expect(parsed.current.assessment.viable).toBe(false);
+    expect(parsed.summary.nextWindow).not.toBeNull();
+    expect(parsed.summary.nextWindow?.durationHours).toBe(9);
+    expect(parsed.summary.nextWindow?.start.time).toBe('2026-12-30T16:00');
+    expect(parsed.summary.nextWindowStart?.time).toBe('2026-12-30T16:00');
+    expect(parsed.summary.windowDescription).toBe('Next window: Wed 4 PM, about 9 hours');
+  });
+
+  it('shows how long conditions are expected to last when currently viable', () => {
+    const times = ['2026-12-29T12:00', '2026-12-29T13:00', '2026-12-29T14:00', '2026-12-29T15:00'];
+    const temps = [-6, -6, -6, 5]; // 3 hours viable, then too warm
+    const rhs = [75, 75, 75, 75];
+
+    const parsed = parseOpenMeteoResponse(
+      {
+        current: {
+          time: '2026-12-29T12:00',
+          temperature_2m: -6,
+          relative_humidity_2m: 75,
+          wind_speed_10m: 10,
+          weather_code: 1,
+        },
+        hourly: {
+          time: times,
+          temperature_2m: temps,
+          relative_humidity_2m: rhs,
+          wind_speed_10m: [5, 5, 5, 5],
+          weather_code: [1, 1, 1, 1],
+        },
+      },
+      sampleResort,
+      'mid',
+    );
+
+    expect(parsed.current.assessment.viable).toBe(true);
+    expect(parsed.summary.currentWindowDuration).toBe(3);
+    expect(parsed.summary.nextWindow).toBeNull();
+    expect(parsed.summary.windowDescription).toBe('Current window: about 3 hours remaining');
+  });
+
+  it('reports no snowmaking window when entire forecast is too warm', () => {
+    const times = ['2026-12-29T12:00', '2026-12-29T13:00'];
+    const temps = [10, 10];
+    const rhs = [60, 60];
+
+    const parsed = parseOpenMeteoResponse(
+      {
+        current: {
+          time: '2026-12-29T12:00',
+          temperature_2m: 10,
+          relative_humidity_2m: 60,
+          wind_speed_10m: 10,
+          weather_code: 1,
+        },
+        hourly: {
+          time: times,
+          temperature_2m: temps,
+          relative_humidity_2m: rhs,
+          wind_speed_10m: [5, 5],
+          weather_code: [1, 1],
+        },
+      },
+      sampleResort,
+      'mid',
+    );
+
+    expect(parsed.current.assessment.viable).toBe(false);
+    expect(parsed.summary.nextWindow).toBeNull();
+    expect(parsed.summary.nextWindowStart).toBeNull();
+    expect(parsed.summary.windowDescription).toBe('No snowmaking window in the 7-day forecast.');
+  });
+});
+
+describe('Snowmaking Window Helpers', () => {
+  it('findNextSnowmakingWindow identifies window start and consecutive length', () => {
+    const pts: WeatherHourlyPoint[] = [
+      makePoint('2026-12-30', 0, 0, 35), // too warm
+      makePoint('2026-12-30', 1, 1, 35), // too warm
+      makePoint('2026-12-30', 2, 2, 22), // viable (good)
+      makePoint('2026-12-30', 3, 3, 20), // viable (optimal)
+      makePoint('2026-12-30', 4, 4, 18), // viable (optimal)
+      makePoint('2026-12-30', 5, 5, 32), // too warm
+    ];
+
+    const win = findNextSnowmakingWindow(pts, 0);
+    expect(win).not.toBeNull();
+    expect(win?.start.time).toBe('2026-12-30T02:00');
+    expect(win?.durationHours).toBe(3);
+
+    // Searching from after the window starts
+    const winFrom3 = findNextSnowmakingWindow(pts, 3);
+    expect(winFrom3?.start.time).toBe('2026-12-30T03:00');
+    expect(winFrom3?.durationHours).toBe(2);
+
+    // Searching past the window
+    expect(findNextSnowmakingWindow(pts, 5)).toBeNull();
+  });
+
+  it('getActiveWindowDuration measures duration starting at index', () => {
+    const pts: WeatherHourlyPoint[] = [
+      makePoint('2026-12-30', 0, 0, 20),
+      makePoint('2026-12-30', 1, 1, 20),
+      makePoint('2026-12-30', 2, 2, 35),
+    ];
+
+    expect(getActiveWindowDuration(pts, 0)).toBe(2);
+    expect(getActiveWindowDuration(pts, 1)).toBe(1);
+    expect(getActiveWindowDuration(pts, 2)).toBe(0);
+  });
+
+  it('formatWindowStart formats today and future weekdays accurately', () => {
+    expect(formatWindowStart('2026-12-29T04:00', '2026-12-29')).toBe('Today 4 AM');
+    expect(formatWindowStart('2026-12-29T16:30', '2026-12-29')).toBe('Today 4:30 PM');
+    expect(formatWindowStart('2026-12-30T04:00', '2026-12-29')).toBe('Wed 4 AM');
+  });
+
+  it('formatSnowmakingWindowMessage formats each case with correct singular/plural phrasing', () => {
+    expect(formatSnowmakingWindowMessage(true, 1, null, '2026-12-29', true)).toBe(
+      'Current window: about 1 hour remaining',
+    );
+    expect(formatSnowmakingWindowMessage(true, 9, null, '2026-12-29', true)).toBe(
+      'Current window: about 9 hours remaining',
+    );
+
+    const nextWin = {
+      start: makePoint('2026-12-30', 4, 16, 20),
+      durationHours: 9,
+    };
+    expect(formatSnowmakingWindowMessage(false, null, nextWin, '2026-12-29', true)).toBe(
+      'Next window: Wed 4 AM, about 9 hours',
+    );
+
+    expect(formatSnowmakingWindowMessage(false, null, null, '2026-12-29', true)).toBe(
+      'No snowmaking window in the 7-day forecast.',
+    );
   });
 });
