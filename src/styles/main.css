@@ -694,6 +694,44 @@ body {
   color: var(--text);
 }
 
+/* Keyboard What-If Inputs */
+.whatif-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.55rem 0.75rem;
+  margin-block-end: 0.65rem;
+}
+
+.whatif-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.whatif-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.whatif-input {
+  inline-size: 5.5rem;
+  min-block-size: 36px;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface-subtle);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.btn-compact {
+  min-block-size: 36px;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.84rem;
+}
+
 /* Chart Figure & SVG */
 .chart-figure {
   margin: 0;
@@ -719,6 +757,11 @@ body {
 
 .chart-hit-target {
   cursor: crosshair;
+}
+
+.chart-hit-target:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: -3px;
 }
 
 .chart-grid-line {

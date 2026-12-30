@@ -32,6 +32,7 @@ export interface ChartState {
 export interface ChartCallbacks {
   onHover?: (point: ChartPoint | null) => void;
   onPin?: (point: ChartPoint) => void;
+  onClearPin?: () => void;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -224,6 +225,10 @@ export class SnowmakingChart {
         height: PLOT_H,
         fill: 'transparent',
         class: 'chart-hit-target',
+        tabindex: '0',
+        role: 'group',
+        'aria-label':
+          'Interactive snowmaking chart. Use arrow keys to inspect conditions, Shift plus arrows for larger steps, Enter or Space to pin a what-if point, Escape to clear.',
       },
       this.svg,
     );
@@ -232,6 +237,7 @@ export class SnowmakingChart {
     this.container.appendChild(this.svg);
 
     this.bindPointerEvents();
+    this.bindKeyboardEvents();
     this.render();
   }
 
@@ -292,6 +298,85 @@ export class SnowmakingChart {
       this.state.pinned = pt;
       this.renderMarkers();
       this.callbacks.onPin?.(pt);
+    });
+  }
+
+  private clampPoint(pt: ChartPoint): ChartPoint {
+    return {
+      tempC: Math.max(this.bounds.minTempC, Math.min(this.bounds.maxTempC, pt.tempC)),
+      rh: Math.max(0, Math.min(100, pt.rh)),
+    };
+  }
+
+  private getKeyboardSeedPoint(): ChartPoint {
+    return this.clampPoint(
+      this.state.hover ?? this.state.pinned ?? this.state.current ?? { tempC: fToC(25), rh: 50 },
+    );
+  }
+
+  private bindKeyboardEvents(): void {
+    this.hitRect.addEventListener('focus', () => {
+      const pt = this.getKeyboardSeedPoint();
+      this.state.hover = pt;
+      this.renderHover();
+      this.callbacks.onHover?.(pt);
+    });
+
+    this.hitRect.addEventListener('blur', () => {
+      this.state.hover = null;
+      this.renderHover();
+      this.callbacks.onHover?.(null);
+    });
+
+    this.hitRect.addEventListener('keydown', (event) => {
+      const ke = event as KeyboardEvent;
+      const tempStep =
+        this.state.units === 'imperial'
+          ? (ke.shiftKey ? 5 : 1) * (5 / 9)
+          : ke.shiftKey
+            ? 2
+            : 0.5;
+      const rhStep = ke.shiftKey ? 10 : 2;
+      const current = this.getKeyboardSeedPoint();
+
+      if (ke.key === 'ArrowLeft') {
+        ke.preventDefault();
+        const next = this.clampPoint({ tempC: current.tempC - tempStep, rh: current.rh });
+        this.state.hover = next;
+        this.renderHover();
+        this.callbacks.onHover?.(next);
+      } else if (ke.key === 'ArrowRight') {
+        ke.preventDefault();
+        const next = this.clampPoint({ tempC: current.tempC + tempStep, rh: current.rh });
+        this.state.hover = next;
+        this.renderHover();
+        this.callbacks.onHover?.(next);
+      } else if (ke.key === 'ArrowUp') {
+        ke.preventDefault();
+        const next = this.clampPoint({ tempC: current.tempC, rh: current.rh + rhStep });
+        this.state.hover = next;
+        this.renderHover();
+        this.callbacks.onHover?.(next);
+      } else if (ke.key === 'ArrowDown') {
+        ke.preventDefault();
+        const next = this.clampPoint({ tempC: current.tempC, rh: current.rh - rhStep });
+        this.state.hover = next;
+        this.renderHover();
+        this.callbacks.onHover?.(next);
+      } else if (ke.key === 'Enter' || ke.key === ' ') {
+        ke.preventDefault();
+        const pinned = { ...current };
+        this.state.pinned = pinned;
+        this.renderMarkers();
+        this.callbacks.onPin?.(pinned);
+      } else if (ke.key === 'Escape') {
+        this.state.pinned = null;
+        this.state.hover = null;
+        this.renderHover();
+        this.renderMarkers();
+        this.callbacks.onHover?.(null);
+        this.callbacks.onClearPin?.();
+      }
     });
   }
 
