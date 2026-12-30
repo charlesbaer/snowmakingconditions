@@ -19,8 +19,10 @@ import {
   type SnowmakingAssessment,
   type UnitSystem,
   ZONE_THRESHOLDS_C,
+  cToF,
   classifySnowmaking,
   computeWetBulbC,
+  fToC,
   formatDistance,
   formatElevation,
   formatTemp,
@@ -28,6 +30,11 @@ import {
   formatWind,
 } from './lib/psychrometrics';
 import { scrollIntoViewIfNeeded } from './lib/viewport';
+import {
+  getFocusedDateKey,
+  restoreFocusedDateKey,
+  updatePressedInPlace,
+} from './lib/dayButtons';
 import {
   HIGH_WIND_THRESHOLD_KMH,
   type ResortWeather,
@@ -139,6 +146,10 @@ const dom = {
   chartCaption: mustEl<HTMLElement>('chart-caption'),
   probeText: mustEl<HTMLElement>('probe-text'),
   clearPinBtn: mustEl<HTMLButtonElement>('clear-pin-btn'),
+  whatifTempLabel: mustEl<HTMLElement>('whatif-temp-label'),
+  whatifTemp: mustEl<HTMLInputElement>('whatif-temp'),
+  whatifRh: mustEl<HTMLInputElement>('whatif-rh'),
+  whatifPinBtn: mustEl<HTMLButtonElement>('whatif-pin-btn'),
   resortName: mustEl<HTMLElement>('inspector-heading'),
   resortMeta: mustEl<HTMLElement>('resort-meta'),
   resortNote: mustEl<HTMLElement>('resort-note'),
@@ -543,11 +554,15 @@ function syncSliderCssVars(slider: HTMLInputElement): void {
   slider.style.setProperty('--control-value', slider.value || '0');
 }
 
+let lastTimelineButtonsKey = '';
+let lastDailyButtonsKey = '';
+
 const hourlyTimelineControl = new HourlyTimeline(dom.hourlyTimeline, {
   onSelectOffset(offset) {
     setSliderOffset(offset);
   },
 });
+
 
 function renderTimeline(): void {
   const weather = state.weather;
@@ -559,6 +574,7 @@ function renderTimeline(): void {
     dom.sliderReadout.textContent = state.weatherError ? 'Unavailable' : 'Loading…';
     dom.sliderReadout.classList.remove('is-forecast');
     dom.resetNowBtn.hidden = true;
+    lastTimelineButtonsKey = '';
     dom.sliderDateTicks.replaceChildren();
     hourlyTimelineControl.update([], 0, state.units);
     return;
@@ -590,11 +606,22 @@ function renderTimeline(): void {
   }
 
   const activeDateKey = active?.dateKey ?? todayKey;
+  const buttonsKey = `${weather.resortId}:${weather.band}:${weather.fetchedAtMs}:${state.units}`;
+  if (
+    buttonsKey === lastTimelineButtonsKey &&
+    updatePressedInPlace(dom.sliderDateTicks, '.tick-btn', activeDateKey)
+  ) {
+    return;
+  }
+
+  const focusedDateKey = getFocusedDateKey(dom.sliderDateTicks, document.activeElement);
+  lastTimelineButtonsKey = buttonsKey;
   dom.sliderDateTicks.replaceChildren();
   for (const day of weather.daily) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'tick-btn';
+    btn.dataset.dateKey = day.dateKey;
     btn.setAttribute('aria-pressed', String(day.dateKey === activeDateKey));
 
     const targetOffset = day.isToday ? 0 : day.bestHour.offsetHours;
@@ -620,16 +647,29 @@ function renderTimeline(): void {
     });
     dom.sliderDateTicks.appendChild(btn);
   }
+  restoreFocusedDateKey(dom.sliderDateTicks, '.tick-btn', focusedDateKey);
 }
 
 function renderDailyForecast(): void {
-  dom.dailyForecastList.replaceChildren();
   const weather = state.weather;
   if (!weather || weather.daily.length === 0) {
+    lastDailyButtonsKey = '';
+    dom.dailyForecastList.replaceChildren();
     return;
   }
 
   const activeDateKey = getActivePoint()?.dateKey ?? weather.daily[0].dateKey;
+  const buttonsKey = `${weather.resortId}:${weather.band}:${weather.fetchedAtMs}:${state.units}`;
+  if (
+    buttonsKey === lastDailyButtonsKey &&
+    updatePressedInPlace(dom.dailyForecastList, '.daily-row', activeDateKey)
+  ) {
+    return;
+  }
+
+  const focusedDateKey = getFocusedDateKey(dom.dailyForecastList, document.activeElement);
+  lastDailyButtonsKey = buttonsKey;
+  dom.dailyForecastList.replaceChildren();
   const days = weather.daily.slice(0, 7);
 
   for (const day of days) {
@@ -637,6 +677,7 @@ function renderDailyForecast(): void {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'daily-row';
+    btn.dataset.dateKey = day.dateKey;
     btn.setAttribute('aria-pressed', String(day.dateKey === activeDateKey));
 
     const dateSpan = document.createElement('span');
@@ -680,6 +721,7 @@ function renderDailyForecast(): void {
     li.appendChild(btn);
     dom.dailyForecastList.appendChild(li);
   }
+  restoreFocusedDateKey(dom.dailyForecastList, '.daily-row', focusedDateKey);
 }
 
 function setSliderOffset(offset: number): void {
@@ -805,6 +847,61 @@ function renderInspector(): void {
   renderDailyForecast();
 }
 
+function syncWhatIfInputs(): void {
+  const isImperial = state.units === 'imperial';
+  dom.whatifTempLabel.textContent = isImperial ? 'Test Air Temp (°F)' : 'Test Air Temp (°C)';
+  dom.whatifTemp.min = isImperial ? '-5' : '-20';
+  dom.whatifTemp.max = isImperial ? '50' : '10';
+  dom.whatifTemp.step = isImperial ? '1' : '0.5';
+
+  const pt = state.pinnedPoint;
+  if (pt) {
+    const tempDisplay = isImperial ? cToF(pt.tempC) : pt.tempC;
+    dom.whatifTemp.value = isImperial ? String(Math.round(tempDisplay)) : tempDisplay.toFixed(1);
+    dom.whatifRh.value = String(Math.round(pt.rh));
+  } else {
+    const parsed = Number(dom.whatifTemp.value);
+    const min = isImperial ? -5 : -20;
+    const max = isImperial ? 50 : 10;
+    if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+      dom.whatifTemp.value = isImperial ? '25' : '-4';
+    }
+  }
+}
+
+function applyWhatIfPin(): void {
+  const isImperial = state.units === 'imperial';
+  const rawTemp = Number(dom.whatifTemp.value);
+  const rawRh = Number(dom.whatifRh.value);
+  const minTemp = isImperial ? -5 : -20;
+  const maxTemp = isImperial ? 50 : 10;
+  const clampedDisplayTemp = Number.isFinite(rawTemp)
+    ? Math.max(minTemp, Math.min(maxTemp, rawTemp))
+    : isImperial
+      ? 25
+      : -4;
+  const clampedRh = Number.isFinite(rawRh) ? Math.max(0, Math.min(100, Math.round(rawRh))) : 50;
+
+  dom.whatifTemp.value = isImperial
+    ? String(Math.round(clampedDisplayTemp))
+    : clampedDisplayTemp.toFixed(1);
+  dom.whatifRh.value = String(clampedRh);
+
+  const pt: ChartPoint = {
+    tempC: isImperial ? fToC(clampedDisplayTemp) : clampedDisplayTemp,
+    rh: clampedRh,
+  };
+  state.pinnedPoint = pt;
+  renderProbeBar();
+  syncChart();
+
+  const wbC = computeWetBulbC(pt.tempC, pt.rh, getActiveElevationMeters());
+  const z = classifySnowmaking(wbC);
+  announce(
+    `Pinned test point: ${formatTemp(pt.tempC, state.units, 1)}, ${Math.round(pt.rh)}% humidity, wet-bulb ${formatTemp(wbC, state.units, 1)}, ${z.label}.`,
+  );
+}
+
 const chart = new SnowmakingChart(
   dom.chartMount,
   {
@@ -825,12 +922,18 @@ const chart = new SnowmakingChart(
     },
     onPin(pt) {
       state.pinnedPoint = pt;
+      syncWhatIfInputs();
       renderProbeBar();
       const wbC = computeWetBulbC(pt.tempC, pt.rh, getActiveElevationMeters());
       const z = classifySnowmaking(wbC);
       announce(
         `Pinned test point: ${formatTemp(pt.tempC, state.units, 1)}, ${Math.round(pt.rh)}% humidity, wet-bulb ${formatTemp(wbC, state.units, 1)}, ${z.label}.`,
       );
+    },
+    onClearPin() {
+      state.pinnedPoint = null;
+      renderProbeBar();
+      announce('Cleared pinned test point.');
     },
   },
 );
@@ -1041,6 +1144,7 @@ dom.resortSelect.addEventListener('change', () => {
 const handleUnitChange = (units: UnitSystem) => {
   state.units = units;
   writeStorage(STORAGE_KEYS.units, units);
+  syncWhatIfInputs();
   renderLegendUnits();
   renderProbeBar();
   renderNearbyChips();
@@ -1113,6 +1217,16 @@ dom.clearPinBtn.addEventListener('click', () => {
   syncChart();
 });
 
+dom.whatifPinBtn.addEventListener('click', applyWhatIfPin);
+const handleWhatIfKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    applyWhatIfPin();
+  }
+};
+dom.whatifTemp.addEventListener('keydown', handleWhatIfKeydown);
+dom.whatifRh.addEventListener('keydown', handleWhatIfKeydown);
+
 function checkAndRefreshIfStale(): void {
   if (state.weatherLoading) return;
   if (!state.weather) {
@@ -1164,6 +1278,7 @@ function init(): void {
   } else {
     syncUrlResortParam();
   }
+  syncWhatIfInputs();
   renderLegendUnits();
   syncPointerCopy();
   coarsePointerQuery?.addEventListener('change', syncPointerCopy);
