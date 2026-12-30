@@ -130,6 +130,7 @@ const dom = {
   clearPinBtn: mustEl<HTMLButtonElement>('clear-pin-btn'),
   resortName: mustEl<HTMLElement>('inspector-heading'),
   resortMeta: mustEl<HTMLElement>('resort-meta'),
+  resortNote: mustEl<HTMLElement>('resort-note'),
   verdictCard: mustEl<HTMLElement>('verdict-card'),
   verdictSymbol: mustEl<HTMLElement>('verdict-symbol'),
   verdictTitle: mustEl<HTMLElement>('verdict-title'),
@@ -692,6 +693,8 @@ function renderInspector(): void {
   const distEntry = state.nearest.find((n) => n.resort.id === resort.id);
   const distPart = distEntry ? ` · ${formatDistance(distEntry.distanceKm, state.units)} away` : '';
   dom.resortMeta.textContent = `${resort.stateOrRegion} · ${resort.subregion} · ${bandLabel} ${formatElevation(elevM, state.units)}${distPart}`;
+  dom.resortNote.textContent = resort.notes ?? '';
+  dom.resortNote.hidden = !resort.notes;
 
   dom.chartElevationNote.textContent = `Iso-wet-bulb contours adjusted for ${resort.name} ${bandLabel.toLowerCase()} elevation (${formatElevation(elevM, state.units)}).`;
 

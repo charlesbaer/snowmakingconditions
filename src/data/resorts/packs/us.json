@@ -408,7 +408,8 @@
       "subregion": "Midwest",
       "lat": 47.3921,
       "lon": -88.0191,
-      "elevationFt": { "base": 565, "summit": 1465 }
+      "elevationFt": { "base": 565, "summit": 1465 },
+      "notes": "Relies 100% on natural snowfall — Mount Bohemia does not have snowmaking."
     },
     {
       "id": "us-wi-granite-peak",
@@ -786,7 +787,8 @@
       "subregion": "Pacific Northwest & Alaska",
       "lat": 48.857,
       "lon": -121.6695,
-      "elevationFt": { "base": 3500, "summit": 5089 }
+      "elevationFt": { "base": 3500, "summit": 5089 },
+      "notes": "Relies 100% on natural snowfall — Mt. Baker Ski Area does not have snowmaking."
     },
     {
       "id": "us-or-mt-bachelor",
