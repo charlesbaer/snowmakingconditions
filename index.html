@@ -109,6 +109,7 @@
         </div>
       </section>
 
+      <div id="resort-link-feedback" class="feedback-line is-error" role="alert" hidden></div>
       <div id="location-feedback" class="feedback-line" aria-live="polite" hidden></div>
 
       <!-- Primary 2-column Workspace -->
@@ -119,6 +120,7 @@
             <div>
               <h2 id="inspector-heading" class="resort-name">Loading resort…</h2>
               <p class="resort-meta" id="resort-meta">—</p>
+              <p class="resort-note" id="resort-note" hidden></p>
             </div>
             <button type="button" id="refresh-btn" class="icon-btn" aria-label="Refresh live weather">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -144,6 +146,7 @@
             <p class="verdict-window" id="verdict-window" hidden></p>
             <p class="verdict-rec" id="verdict-rec"></p>
           </div>
+          <p class="verdict-disclaimer" id="verdict-disclaimer">Weather suitability only — does not indicate whether the resort is operating snowguns.</p>
         </section>
 
         <!-- Interactive Psychrometric Chart -->
@@ -321,9 +324,6 @@
       <div class="container footer-inner">
         <p>
           Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0). Resort elevations are approximate base and summit figures.
-        </p>
-        <p class="footer-note">
-          Built with modular regional resort packs—add a JSON file in <code>src/data/resorts/packs/</code> to extend worldwide.
         </p>
       </div>
     </footer>
