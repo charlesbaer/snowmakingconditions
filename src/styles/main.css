@@ -1236,11 +1236,16 @@ input[type='range'].timeline-slider:focus-visible {
 }
 
 .verdict-summary,
+.verdict-window,
 .verdict-rec {
   margin: 0.35rem 0 0;
   font-size: 0.84rem;
   color: var(--text);
   line-height: 1.45;
+}
+
+.verdict-window {
+  font-weight: 600;
 }
 
 .verdict-rec {

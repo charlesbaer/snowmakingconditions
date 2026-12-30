@@ -29,6 +29,9 @@ import {
   HIGH_WIND_THRESHOLD_KMH,
   type ResortWeather,
   fetchResortWeather,
+  findNextSnowmakingWindow,
+  formatSnowmakingWindowMessage,
+  getActiveWindowDuration,
 } from './lib/weather';
 
 type ThemePreference = 'auto' | 'light' | 'dark';
@@ -131,6 +134,7 @@ const dom = {
   verdictSymbol: mustEl<HTMLElement>('verdict-symbol'),
   verdictTitle: mustEl<HTMLElement>('verdict-title'),
   verdictSummary: mustEl<HTMLElement>('verdict-summary'),
+  verdictWindow: mustEl<HTMLElement>('verdict-window'),
   verdictRec: mustEl<HTMLElement>('verdict-rec'),
   metricTemp: mustEl<HTMLElement>('metric-temp'),
   metricRh: mustEl<HTMLElement>('metric-rh'),
@@ -709,6 +713,8 @@ function renderInspector(): void {
     dom.verdictSummary.textContent = state.weatherError
       ? 'You can still explore the interactive chart or click Retry.'
       : `Loading current conditions for ${resort.name}.`;
+    dom.verdictWindow.textContent = '';
+    dom.verdictWindow.hidden = true;
     dom.verdictRec.textContent = '';
     dom.metricTemp.textContent = '—';
     dom.metricRh.textContent = '—';
@@ -726,6 +732,25 @@ function renderInspector(): void {
   dom.verdictSymbol.textContent = a.symbol;
   dom.verdictTitle.textContent = a.label;
   dom.verdictSummary.textContent = a.summary;
+
+  const todayKey = state.weather.hourly[0]?.dateKey ?? active.dateKey;
+  if (active.isLive) {
+    dom.verdictWindow.textContent = state.weather.summary.windowDescription;
+    dom.verdictWindow.hidden = false;
+  } else {
+    const isViable = active.assessment.viable;
+    const offset = active.offsetHours;
+    const windowDuration = isViable ? getActiveWindowDuration(state.weather.hourly, offset) : null;
+    const nextWin = !isViable ? findNextSnowmakingWindow(state.weather.hourly, offset) : null;
+    dom.verdictWindow.textContent = formatSnowmakingWindowMessage(
+      isViable,
+      windowDuration,
+      nextWin,
+      todayKey,
+      false,
+    );
+    dom.verdictWindow.hidden = false;
+  }
   dom.verdictRec.textContent = a.recommendation;
 
   dom.metricTemp.textContent = formatTemp(active.tempC, state.units, 1);
@@ -734,7 +759,6 @@ function renderInspector(): void {
   dom.metricWind.textContent = formatWind(active.windKmh, state.units);
 
   const tzLabel = active.timezone ? ` (${active.timezone})` : '';
-  const todayKey = state.weather.hourly[0]?.dateKey ?? active.dateKey;
   if (active.isLive) {
     dom.observationNote.textContent = `${active.weatherLabel} · Observed ${formatHourClock(active.time)}${tzLabel}`;
     dom.observationNote.classList.remove('is-forecast');
