@@ -1343,6 +1343,10 @@ input[type='range'].timeline-slider:focus-visible {
   font-weight: 600;
 }
 
+.observation-note.is-stale {
+  color: var(--zone-warm-ink);
+}
+
 .advisory-note {
   display: flex;
   align-items: flex-start;
