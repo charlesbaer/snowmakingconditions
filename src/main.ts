@@ -13,6 +13,7 @@ import {
   getSubregions,
 } from './data/resorts';
 import { resolveInitialResort } from './data/resorts/selection';
+import { HourlyTimeline } from './components/HourlyTimeline';
 import { type ChartPoint, SnowmakingChart } from './components/SnowmakingChart';
 import {
   type SnowmakingAssessment,
@@ -26,6 +27,7 @@ import {
   formatTempShort,
   formatWind,
 } from './lib/psychrometrics';
+import { scrollIntoViewIfNeeded } from './lib/viewport';
 import {
   HIGH_WIND_THRESHOLD_KMH,
   type ResortWeather,
@@ -34,8 +36,11 @@ import {
   findNextSnowmakingWindow,
   formatDataAge,
   formatSnowmakingWindowMessage,
+  formatTimezoneShort,
   formatUpdatedTime,
   getActiveWindowDuration,
+  getChartCaptionText,
+  getProbeHintText,
   isWeatherStale,
 } from './lib/weather';
 
@@ -124,6 +129,7 @@ const dom = {
   bandSummit: mustEl<HTMLInputElement>('band-summit'),
   forecastToggle: mustEl<HTMLInputElement>('forecast-toggle'),
   forecastSlider: mustEl<HTMLInputElement>('forecast-slider'),
+  hourlyTimeline: mustEl<HTMLElement>('hourly-timeline'),
   sliderReadout: mustEl<HTMLOutputElement>('slider-readout'),
   resetNowBtn: mustEl<HTMLButtonElement>('reset-now-btn'),
   sliderDateTicks: mustEl<HTMLElement>('slider-date-ticks'),
@@ -133,6 +139,7 @@ const dom = {
   weatherErrorText: mustEl<HTMLElement>('weather-error-text'),
   chartMount: mustEl<HTMLElement>('chart-mount'),
   chartElevationNote: mustEl<HTMLElement>('chart-elevation-note'),
+  chartCaption: mustEl<HTMLElement>('chart-caption'),
   probeText: mustEl<HTMLElement>('probe-text'),
   clearPinBtn: mustEl<HTMLButtonElement>('clear-pin-btn'),
   resortName: mustEl<HTMLElement>('inspector-heading'),
@@ -302,6 +309,18 @@ function populateResortSelect(): void {
   dom.resortSelect.value = state.resortId;
 }
 
+const coarsePointerQuery =
+  typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null;
+
+function isTouchDevice(): boolean {
+  return Boolean(coarsePointerQuery?.matches);
+}
+
+function syncPointerCopy(): void {
+  dom.chartCaption.textContent = getChartCaptionText(isTouchDevice());
+  renderProbeBar();
+}
+
 function renderLegendUnits(): void {
   const legend = document.querySelector('.legend-strip');
   if (!legend) return;
@@ -309,13 +328,13 @@ function renderLegendUnits(): void {
   const items: Array<{ zoneClass: string; text: string }> =
     state.units === 'imperial'
       ? [
-          { zoneClass: 'zone-optimal', text: '✦ Optimal ≤20°F wb' },
+          { zoneClass: 'zone-optimal', text: '✦ Optimal ≤20°F wet-bulb' },
           { zoneClass: 'zone-good', text: '● Good 20–25°F' },
           { zoneClass: 'zone-marginal', text: '▲ Marginal 25–28°F' },
           { zoneClass: 'zone-too-warm', text: '✕ Too Warm >28°F' },
         ]
       : [
-          { zoneClass: 'zone-optimal', text: '✦ Optimal ≤−6.7°C wb' },
+          { zoneClass: 'zone-optimal', text: '✦ Optimal ≤−6.7°C wet-bulb' },
           { zoneClass: 'zone-good', text: '● Good −6.7 to −3.9°C' },
           { zoneClass: 'zone-marginal', text: '▲ Marginal −3.9 to −2.2°C' },
           { zoneClass: 'zone-too-warm', text: '✕ Too Warm >−2.2°C' },
@@ -337,8 +356,7 @@ function renderLegendUnits(): void {
 function renderProbeBar(): void {
   const point = state.hoverPoint ?? state.pinnedPoint;
   if (!point) {
-    dom.probeText.textContent =
-      'Move over the chart to inspect wet-bulb temperature, or click to pin a what-if test point.';
+    dom.probeText.textContent = getProbeHintText(isTouchDevice());
     dom.clearPinBtn.hidden = true;
     return;
   }
@@ -397,13 +415,13 @@ function renderReferenceTable(): void {
   const ths = document.querySelectorAll('.reference-table thead th');
   if (ths.length === 4) {
     if (state.units === 'imperial') {
-      ths[1].textContent = 'Optimal (≤ 20°F wb)';
-      ths[2].textContent = 'Good (≤ 25°F wb)';
-      ths[3].textContent = 'Marginal (≤ 28°F wb)';
+      ths[1].textContent = 'Optimal (≤ 20°F wet-bulb)';
+      ths[2].textContent = 'Good (≤ 25°F wet-bulb)';
+      ths[3].textContent = 'Marginal (≤ 28°F wet-bulb)';
     } else {
-      ths[1].textContent = 'Optimal (≤ −6.7°C wb)';
-      ths[2].textContent = 'Good (≤ −3.9°C wb)';
-      ths[3].textContent = 'Marginal (≤ −2.2°C wb)';
+      ths[1].textContent = 'Optimal (≤ −6.7°C wet-bulb)';
+      ths[2].textContent = 'Good (≤ −3.9°C wet-bulb)';
+      ths[3].textContent = 'Marginal (≤ −2.2°C wet-bulb)';
     }
   }
 
@@ -529,6 +547,12 @@ function syncSliderCssVars(slider: HTMLInputElement): void {
   slider.style.setProperty('--control-value', slider.value || '0');
 }
 
+const hourlyTimelineControl = new HourlyTimeline(dom.hourlyTimeline, {
+  onSelectOffset(offset) {
+    setSliderOffset(offset);
+  },
+});
+
 function renderTimeline(): void {
   const weather = state.weather;
   if (!weather || weather.hourly.length === 0) {
@@ -540,11 +564,13 @@ function renderTimeline(): void {
     dom.sliderReadout.classList.remove('is-forecast');
     dom.resetNowBtn.hidden = true;
     dom.sliderDateTicks.replaceChildren();
+    hourlyTimelineControl.update([], 0, state.units);
     return;
   }
 
   const maxOffset = Math.max(0, weather.hourly.length - 1);
   state.sliderOffset = Math.max(0, Math.min(state.sliderOffset, maxOffset));
+  hourlyTimelineControl.update(weather.hourly, state.sliderOffset, state.units);
 
   dom.forecastSlider.disabled = false;
   dom.forecastSlider.min = '0';
@@ -608,7 +634,7 @@ function renderDailyForecast(): void {
   }
 
   const activeDateKey = getActivePoint()?.dateKey ?? weather.daily[0].dateKey;
-  const days = weather.daily.slice(0, 5);
+  const days = weather.daily.slice(0, 7);
 
   for (const day of days) {
     const li = document.createElement('li');
@@ -625,7 +651,7 @@ function renderDailyForecast(): void {
 
     const rangeSpan = document.createElement('span');
     rangeSpan.className = 'daily-row-range';
-    rangeSpan.textContent = `${formatTempShort(day.minWetBulbC, state.units)}–${formatTempShort(day.maxWetBulbC, state.units)} wb`;
+    rangeSpan.textContent = `${formatTempShort(day.minWetBulbC, state.units)}–${formatTempShort(day.maxWetBulbC, state.units)} wet-bulb`;
 
     const badgeSpan = document.createElement('span');
     badgeSpan.className = `daily-row-badge zone-${day.bestAssessment.id}`;
@@ -649,6 +675,10 @@ function renderDailyForecast(): void {
       announce(
         `Showing ${dateSpan.textContent} coldest window around ${formatHourClock(day.bestHour.time)}: ${day.bestAssessment.label}.`,
       );
+      const prefersReducedMotion = Boolean(
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+      );
+      scrollIntoViewIfNeeded(dom.verdictCard, window.innerHeight, prefersReducedMotion);
     });
 
     li.appendChild(btn);
@@ -697,7 +727,7 @@ function renderInspector(): void {
   dom.resortNote.textContent = resort.notes ?? '';
   dom.resortNote.hidden = !resort.notes;
 
-  dom.chartElevationNote.textContent = `Iso-wet-bulb contours adjusted for ${resort.name} ${bandLabel.toLowerCase()} elevation (${formatElevation(elevM, state.units)}).`;
+  dom.chartElevationNote.textContent = `Constant wet-bulb lines adjusted for ${resort.name} ${bandLabel.toLowerCase()} elevation (${formatElevation(elevM, state.units)}).`;
 
   dom.refreshBtn.classList.toggle('is-spinning', state.weatherLoading);
   dom.refreshBtn.disabled = state.weatherLoading;
@@ -722,7 +752,7 @@ function renderInspector(): void {
     dom.verdictTitle.textContent = state.weatherError ? 'Weather unavailable' : 'Fetching weather…';
     dom.verdictSummary.textContent = state.weatherError
       ? state.weatherErrorCanRetry
-        ? 'You can still explore the interactive chart or click Retry.'
+        ? 'You can still explore the interactive chart or select Retry.'
         : 'You can still explore the interactive chart while waiting.'
       : `Loading current conditions for ${resort.name}.`;
     dom.verdictWindow.textContent = '';
@@ -770,7 +800,7 @@ function renderInspector(): void {
   dom.metricWb.textContent = formatTemp(active.wetBulbC, state.units, 1);
   dom.metricWind.textContent = formatWind(active.windKmh, state.units);
 
-  const tzLabel = active.timezone ? ` (${active.timezone})` : '';
+  const tzLabel = active.timezone ? ` (${formatTimezoneShort(active.timezone)})` : '';
   const isStale = isWeatherStale(state.weather);
   const updatedStr = formatUpdatedTime(state.weather.fetchedAtMs);
   const freshnessPart = state.weatherError
@@ -778,7 +808,6 @@ function renderInspector(): void {
     : updatedStr
       ? ` · Updated ${updatedStr}${isStale ? ' (stale)' : ''}`
       : '';
-
   if (active.isLive) {
     dom.observationNote.textContent = `${active.weatherLabel} · Model estimate for ${formatHourClock(active.time)}${tzLabel}${freshnessPart}`;
     dom.observationNote.classList.remove('is-forecast');
@@ -1172,7 +1201,8 @@ function init(): void {
     syncUrlResortParam();
   }
   renderLegendUnits();
-  renderProbeBar();
+  syncPointerCopy();
+  coarsePointerQuery?.addEventListener('change', syncPointerCopy);
   renderReferenceTable();
   void loadWeather();
 }
