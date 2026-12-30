@@ -29,6 +29,7 @@ import {
   formatTempShort,
   formatWind,
 } from './lib/psychrometrics';
+import { buildShareUrl, formatDocumentTitle, resolveInitialBand } from './lib/urlState';
 import { scrollIntoViewIfNeeded } from './lib/viewport';
 import {
   getFocusedDateKey,
@@ -195,7 +196,7 @@ const state: AppState = {
   resortId: initialResortId,
   units: savedUnits === 'metric' ? 'metric' : 'imperial',
   theme: savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'auto',
-  band: savedBand === 'base' || savedBand === 'summit' ? savedBand : 'mid',
+  band: resolveInitialBand(window.location.search, savedBand),
   showForecast: savedForecast !== 'false',
   sliderOffset: 0,
   weather: null,
@@ -235,10 +236,13 @@ function applyTheme(): void {
   dom.themeSelect.value = state.theme;
 }
 
-function syncUrlResortParam(): void {
-  const url = new URL(window.location.href);
-  url.searchParams.set('resort', state.resortId);
-  window.history.replaceState({}, '', url.toString());
+function syncUrlParams(): void {
+  const nextUrl = buildShareUrl(window.location.href, state.resortId, state.band);
+  window.history.replaceState({}, '', nextUrl);
+}
+
+function syncDocumentTitle(): void {
+  document.title = formatDocumentTitle(getActiveResort());
 }
 
 function populatePackSelect(): void {
@@ -1073,7 +1077,8 @@ function selectResort(resortId: string): void {
   dom.resortSelect.removeAttribute('aria-describedby');
   state.sliderOffset = 0;
   writeStorage(STORAGE_KEYS.resortId, resort.id);
-  syncUrlResortParam();
+  syncUrlParams();
+  syncDocumentTitle();
 
   // Ensure dropdowns reflect the selected resort
   const resortPack = getPackIdForResort(resort.id);
@@ -1228,6 +1233,7 @@ dom.themeSelect.addEventListener('change', () => {
 const handleBandChange = (band: ElevationBand) => {
   state.band = band;
   writeStorage(STORAGE_KEYS.band, band);
+  syncUrlParams();
   renderReferenceTable();
   renderProbeBar();
   void loadWeather();
@@ -1331,8 +1337,9 @@ function init(): void {
       `The resort in this link was not found. Showing ${getActiveResort().name} instead. Choose another resort from the dropdown.`;
     dom.resortSelect.setAttribute('aria-describedby', 'resort-link-feedback');
   } else {
-    syncUrlResortParam();
+    syncUrlParams();
   }
+  syncDocumentTitle();
   syncWhatIfInputs();
   renderLegendUnits();
   syncPointerCopy();
