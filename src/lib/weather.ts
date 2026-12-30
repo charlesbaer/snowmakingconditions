@@ -175,6 +175,109 @@ export function clearWeatherCache(): void {
   weatherCache.clear();
 }
 
+export type WeatherErrorKind =
+  | 'rate-limit'
+  | 'timeout'
+  | 'network'
+  | 'server'
+  | 'invalid-data'
+  | 'unknown';
+
+export class WeatherFetchError extends Error {
+  public readonly kind: WeatherErrorKind;
+  public readonly status?: number;
+
+  constructor(message: string, kind: WeatherErrorKind, status?: number) {
+    super(message);
+    this.name = 'WeatherFetchError';
+    this.kind = kind;
+    this.status = status;
+  }
+}
+
+export interface DescribedWeatherError {
+  kind: WeatherErrorKind;
+  message: string;
+  showRetry: boolean;
+}
+
+export function describeWeatherError(error: unknown): DescribedWeatherError {
+  if (error instanceof WeatherFetchError) {
+    switch (error.kind) {
+      case 'rate-limit':
+        return {
+          kind: 'rate-limit',
+          message:
+            'The weather service is temporarily limiting requests. Please wait a few minutes before refreshing.',
+          showRetry: false,
+        };
+      case 'server':
+        return {
+          kind: 'server',
+          message: 'The weather service is temporarily unavailable. Try refreshing again in a few moments.',
+          showRetry: true,
+        };
+      case 'invalid-data':
+        return {
+          kind: 'invalid-data',
+          message: 'The weather service returned unexpected data. Try refreshing in a moment.',
+          showRetry: true,
+        };
+      case 'timeout':
+        return {
+          kind: 'timeout',
+          message: 'The weather request timed out. Check your connection and try again.',
+          showRetry: true,
+        };
+      case 'network':
+        return {
+          kind: 'network',
+          message: 'Could not reach the weather service. Check your internet connection and try again.',
+          showRetry: true,
+        };
+      default:
+        return {
+          kind: 'unknown',
+          message: 'Could not load weather right now. Try refreshing in a moment.',
+          showRetry: true,
+        };
+    }
+  }
+
+  if (error instanceof DOMException && error.name === 'TimeoutError') {
+    return {
+      kind: 'timeout',
+      message: 'The weather request timed out. Check your connection and try again.',
+      showRetry: true,
+    };
+  }
+
+  if (error instanceof TypeError) {
+    return {
+      kind: 'network',
+      message: 'Could not reach the weather service. Check your internet connection and try again.',
+      showRetry: true,
+    };
+  }
+
+  return {
+    kind: 'unknown',
+    message: 'Could not load weather right now. Try refreshing in a moment.',
+    showRetry: true,
+  };
+}
+
+export function formatDataAge(fetchedAtMs: number, nowMs = Date.now()): string {
+  const diffMs = Math.max(0, nowMs - fetchedAtMs);
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 1) return 'just now';
+  if (mins === 1) return '1 minute ago';
+  if (mins < 60) return `${mins} minutes ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours === 1) return '1 hour ago';
+  return `${hours} hours ago`;
+}
+
 export function isWeatherStale(weather: ResortWeather, nowMs = Date.now()): boolean {
   return nowMs - weather.fetchedAtMs >= CACHE_TTL_MS;
 }
@@ -681,11 +784,24 @@ export async function fetchResortWeather(
     });
 
     if (!response.ok) {
-      throw new Error(`Weather service returned HTTP ${response.status}.`);
+      const kind: WeatherErrorKind =
+        response.status === 429 ? 'rate-limit' : response.status >= 500 ? 'server' : 'unknown';
+      throw new WeatherFetchError(
+        kind === 'rate-limit' ? 'Rate limit reached' : 'Weather service error',
+        kind,
+        response.status,
+      );
     }
 
     const raw: unknown = await response.json();
-    const result = parseOpenMeteoResponse(raw, resort, band, Date.now());
+    let result: ResortWeather;
+    try {
+      result = parseOpenMeteoResponse(raw, resort, band, Date.now());
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Weather response had an unexpected format.';
+      throw new WeatherFetchError(message, 'invalid-data');
+    }
 
     pruneCache(result.fetchedAtMs);
     weatherCache.set(cacheKey, result);

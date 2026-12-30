@@ -19,8 +19,10 @@ import {
   type SnowmakingAssessment,
   type UnitSystem,
   ZONE_THRESHOLDS_C,
+  cToF,
   classifySnowmaking,
   computeWetBulbC,
+  fToC,
   formatDistance,
   formatElevation,
   formatTemp,
@@ -29,11 +31,18 @@ import {
 } from './lib/psychrometrics';
 import { scrollIntoViewIfNeeded } from './lib/viewport';
 import {
+  getFocusedDateKey,
+  restoreFocusedDateKey,
+  updatePressedInPlace,
+} from './lib/dayButtons';
+import {
   HIGH_WIND_THRESHOLD_KMH,
   type ResortWeather,
   computeTimelineDaySpans,
+  describeWeatherError,
   fetchResortWeather,
   findNextSnowmakingWindow,
+  formatDataAge,
   formatSnowmakingWindowMessage,
   formatTimezoneShort,
   formatUpdatedTime,
@@ -66,6 +75,7 @@ interface AppState {
   weather: ResortWeather | null;
   weatherLoading: boolean;
   weatherError: string | null;
+  weatherErrorCanRetry: boolean;
   userCoords: { lat: number; lon: number } | null;
   nearest: NearestResortResult[];
   hoverPoint: ChartPoint | null;
@@ -140,6 +150,10 @@ const dom = {
   chartCaption: mustEl<HTMLElement>('chart-caption'),
   probeText: mustEl<HTMLElement>('probe-text'),
   clearPinBtn: mustEl<HTMLButtonElement>('clear-pin-btn'),
+  whatifTempLabel: mustEl<HTMLElement>('whatif-temp-label'),
+  whatifTemp: mustEl<HTMLInputElement>('whatif-temp'),
+  whatifRh: mustEl<HTMLInputElement>('whatif-rh'),
+  whatifPinBtn: mustEl<HTMLButtonElement>('whatif-pin-btn'),
   resortName: mustEl<HTMLElement>('inspector-heading'),
   resortMeta: mustEl<HTMLElement>('resort-meta'),
   resortNote: mustEl<HTMLElement>('resort-note'),
@@ -187,6 +201,7 @@ const state: AppState = {
   weather: null,
   weatherLoading: false,
   weatherError: null,
+  weatherErrorCanRetry: true,
   userCoords: null,
   nearest: [],
   hoverPoint: null,
@@ -544,11 +559,15 @@ function syncSliderCssVars(slider: HTMLInputElement): void {
   slider.style.setProperty('--control-value', slider.value || '0');
 }
 
+let lastTimelineButtonsKey = '';
+let lastDailyButtonsKey = '';
+
 const hourlyTimelineControl = new HourlyTimeline(dom.hourlyTimeline, {
   onSelectOffset(offset) {
     setSliderOffset(offset);
   },
 });
+
 
 function renderTimeline(): void {
   const weather = state.weather;
@@ -560,6 +579,7 @@ function renderTimeline(): void {
     dom.sliderReadout.textContent = state.weatherError ? 'Unavailable' : 'Loading…';
     dom.sliderReadout.classList.remove('is-forecast');
     dom.resetNowBtn.hidden = true;
+    lastTimelineButtonsKey = '';
     dom.sliderDateTicks.replaceChildren();
     hourlyTimelineControl.update([], 0, state.units);
     return;
@@ -591,6 +611,16 @@ function renderTimeline(): void {
   }
 
   const activeDateKey = active?.dateKey ?? todayKey;
+  const buttonsKey = `${weather.resortId}:${weather.band}:${weather.fetchedAtMs}:${state.units}`;
+  if (
+    buttonsKey === lastTimelineButtonsKey &&
+    updatePressedInPlace(dom.sliderDateTicks, '.tick-btn', activeDateKey)
+  ) {
+    return;
+  }
+
+  const focusedDateKey = getFocusedDateKey(dom.sliderDateTicks, document.activeElement);
+  lastTimelineButtonsKey = buttonsKey;
   const spans = computeTimelineDaySpans(weather.daily, maxOffset);
   dom.sliderDateTicks.replaceChildren();
   for (let i = 0; i < spans.length; i++) {
@@ -600,6 +630,7 @@ function renderTimeline(): void {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'tick-btn';
+    btn.dataset.dateKey = day.dateKey;
     if (isNarrowEdge && i === 0) btn.classList.add('tick-btn-edge-start');
     if (isNarrowEdge && i === spans.length - 1) btn.classList.add('tick-btn-edge-end');
     btn.style.setProperty('--day-span', (span.widthFraction * 100).toFixed(4));
@@ -639,16 +670,29 @@ function renderTimeline(): void {
     });
     dom.sliderDateTicks.appendChild(btn);
   }
+  restoreFocusedDateKey(dom.sliderDateTicks, '.tick-btn', focusedDateKey);
 }
 
 function renderDailyForecast(): void {
-  dom.dailyForecastList.replaceChildren();
   const weather = state.weather;
   if (!weather || weather.daily.length === 0) {
+    lastDailyButtonsKey = '';
+    dom.dailyForecastList.replaceChildren();
     return;
   }
 
   const activeDateKey = getActivePoint()?.dateKey ?? weather.daily[0].dateKey;
+  const buttonsKey = `${weather.resortId}:${weather.band}:${weather.fetchedAtMs}:${state.units}`;
+  if (
+    buttonsKey === lastDailyButtonsKey &&
+    updatePressedInPlace(dom.dailyForecastList, '.daily-row', activeDateKey)
+  ) {
+    return;
+  }
+
+  const focusedDateKey = getFocusedDateKey(dom.dailyForecastList, document.activeElement);
+  lastDailyButtonsKey = buttonsKey;
+  dom.dailyForecastList.replaceChildren();
   const days = weather.daily.slice(0, 7);
 
   for (const day of days) {
@@ -656,6 +700,7 @@ function renderDailyForecast(): void {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'daily-row';
+    btn.dataset.dateKey = day.dateKey;
     btn.setAttribute('aria-pressed', String(day.dateKey === activeDateKey));
 
     const dateSpan = document.createElement('span');
@@ -699,6 +744,7 @@ function renderDailyForecast(): void {
     li.appendChild(btn);
     dom.dailyForecastList.appendChild(li);
   }
+  restoreFocusedDateKey(dom.dailyForecastList, '.daily-row', focusedDateKey);
 }
 
 function setSliderOffset(offset: number): void {
@@ -750,17 +796,25 @@ function renderInspector(): void {
   if (state.weatherError) {
     dom.weatherError.hidden = false;
     dom.weatherErrorText.textContent = state.weatherError;
+    dom.retryBtn.hidden = !state.weatherErrorCanRetry;
   } else {
     dom.weatherError.hidden = true;
+    dom.retryBtn.hidden = false;
   }
 
   const active = getActivePoint();
-  if (state.weatherLoading || !state.weather || !active) {
+  const hasMatchingWeather =
+    state.weather !== null &&
+    state.weather.resortId === resort.id &&
+    state.weather.band === state.band;
+  if (!hasMatchingWeather || !state.weather || !active) {
     dom.verdictCard.className = 'verdict-card zone-loading';
     dom.verdictSymbol.textContent = '⋯';
     dom.verdictTitle.textContent = state.weatherError ? 'Weather unavailable' : 'Fetching weather…';
     dom.verdictSummary.textContent = state.weatherError
-      ? 'You can still explore the interactive chart or select Retry.'
+      ? state.weatherErrorCanRetry
+        ? 'You can still explore the interactive chart or select Retry.'
+        : 'You can still explore the interactive chart while waiting.'
       : `Loading current conditions for ${resort.name}.`;
     dom.verdictWindow.textContent = '';
     dom.verdictWindow.hidden = true;
@@ -810,18 +864,77 @@ function renderInspector(): void {
   const tzLabel = active.timezone ? ` (${formatTimezoneShort(active.timezone)})` : '';
   const isStale = isWeatherStale(state.weather);
   const updatedStr = formatUpdatedTime(state.weather.fetchedAtMs);
-  const updatedPart = updatedStr ? ` · Updated ${updatedStr}${isStale ? ' (stale)' : ''}` : '';
+  const freshnessPart = state.weatherError
+    ? ` · Last updated ${formatDataAge(state.weather.fetchedAtMs)}`
+    : updatedStr
+      ? ` · Updated ${updatedStr}${isStale ? ' (stale)' : ''}`
+      : '';
   if (active.isLive) {
-    dom.observationNote.textContent = `${active.weatherLabel} · Model estimate for ${formatHourClock(active.time)}${tzLabel}${updatedPart}`;
+    dom.observationNote.textContent = `${active.weatherLabel} · Model estimate for ${formatHourClock(active.time)}${tzLabel}${freshnessPart}`;
     dom.observationNote.classList.remove('is-forecast');
   } else {
-    dom.observationNote.textContent = `Forecast · ${active.weatherLabel} · ${formatFullDateTime(active.time, active.dateKey === todayKey)} (+${active.offsetHours}h)${tzLabel}${updatedPart}`;
+    dom.observationNote.textContent = `Forecast · ${active.weatherLabel} · ${formatFullDateTime(active.time, active.dateKey === todayKey)} (+${active.offsetHours}h)${tzLabel}${freshnessPart}`;
     dom.observationNote.classList.add('is-forecast');
   }
   dom.observationNote.classList.toggle('is-stale', isStale);
 
   dom.windAdvisory.hidden = active.windKmh < HIGH_WIND_THRESHOLD_KMH;
   renderDailyForecast();
+}
+
+function syncWhatIfInputs(): void {
+  const isImperial = state.units === 'imperial';
+  dom.whatifTempLabel.textContent = isImperial ? 'Test Air Temp (°F)' : 'Test Air Temp (°C)';
+  dom.whatifTemp.min = isImperial ? '-5' : '-20';
+  dom.whatifTemp.max = isImperial ? '50' : '10';
+  dom.whatifTemp.step = isImperial ? '1' : '0.5';
+
+  const pt = state.pinnedPoint;
+  if (pt) {
+    const tempDisplay = isImperial ? cToF(pt.tempC) : pt.tempC;
+    dom.whatifTemp.value = isImperial ? String(Math.round(tempDisplay)) : tempDisplay.toFixed(1);
+    dom.whatifRh.value = String(Math.round(pt.rh));
+  } else {
+    const parsed = Number(dom.whatifTemp.value);
+    const min = isImperial ? -5 : -20;
+    const max = isImperial ? 50 : 10;
+    if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+      dom.whatifTemp.value = isImperial ? '25' : '-4';
+    }
+  }
+}
+
+function applyWhatIfPin(): void {
+  const isImperial = state.units === 'imperial';
+  const rawTemp = Number(dom.whatifTemp.value);
+  const rawRh = Number(dom.whatifRh.value);
+  const minTemp = isImperial ? -5 : -20;
+  const maxTemp = isImperial ? 50 : 10;
+  const clampedDisplayTemp = Number.isFinite(rawTemp)
+    ? Math.max(minTemp, Math.min(maxTemp, rawTemp))
+    : isImperial
+      ? 25
+      : -4;
+  const clampedRh = Number.isFinite(rawRh) ? Math.max(0, Math.min(100, Math.round(rawRh))) : 50;
+
+  dom.whatifTemp.value = isImperial
+    ? String(Math.round(clampedDisplayTemp))
+    : clampedDisplayTemp.toFixed(1);
+  dom.whatifRh.value = String(clampedRh);
+
+  const pt: ChartPoint = {
+    tempC: isImperial ? fToC(clampedDisplayTemp) : clampedDisplayTemp,
+    rh: clampedRh,
+  };
+  state.pinnedPoint = pt;
+  renderProbeBar();
+  syncChart();
+
+  const wbC = computeWetBulbC(pt.tempC, pt.rh, getActiveElevationMeters());
+  const z = classifySnowmaking(wbC);
+  announce(
+    `Pinned test point: ${formatTemp(pt.tempC, state.units, 1)}, ${Math.round(pt.rh)}% humidity, wet-bulb ${formatTemp(wbC, state.units, 1)}, ${z.label}.`,
+  );
 }
 
 const chart = new SnowmakingChart(
@@ -844,12 +957,18 @@ const chart = new SnowmakingChart(
     },
     onPin(pt) {
       state.pinnedPoint = pt;
+      syncWhatIfInputs();
       renderProbeBar();
       const wbC = computeWetBulbC(pt.tempC, pt.rh, getActiveElevationMeters());
       const z = classifySnowmaking(wbC);
       announce(
         `Pinned test point: ${formatTemp(pt.tempC, state.units, 1)}, ${Math.round(pt.rh)}% humidity, wet-bulb ${formatTemp(wbC, state.units, 1)}, ${z.label}.`,
       );
+    },
+    onClearPin() {
+      state.pinnedPoint = null;
+      renderProbeBar();
+      announce('Cleared pinned test point.');
     },
   },
 );
@@ -875,6 +994,7 @@ function syncChart(): void {
 
 async function loadWeather(forceRefresh = false): Promise<void> {
   const resort = getActiveResort();
+  const band = state.band;
   const mySeq = ++fetchSequence;
 
   if (activeAbortController) {
@@ -883,13 +1003,22 @@ async function loadWeather(forceRefresh = false): Promise<void> {
   const controller = new AbortController();
   activeAbortController = controller;
 
+  const isSameTarget =
+    state.weather !== null && state.weather.resortId === resort.id && state.weather.band === band;
+  if (!isSameTarget) {
+    state.weather = null;
+    state.sliderOffset = 0;
+  }
+
   state.weatherLoading = true;
   state.weatherError = null;
+  state.weatherErrorCanRetry = true;
+  dom.refreshBtn.classList.add('is-spinning');
   renderTimeline();
   renderInspector();
 
   try {
-    const weather = await fetchResortWeather(resort, state.band, {
+    const weather = await fetchResortWeather(resort, band, {
       signal: controller.signal,
       forceRefresh,
     });
@@ -902,6 +1031,7 @@ async function loadWeather(forceRefresh = false): Promise<void> {
     );
     state.weatherLoading = false;
     state.weatherError = null;
+    state.weatherErrorCanRetry = true;
     renderTimeline();
     renderInspector();
     syncChart();
@@ -913,14 +1043,23 @@ async function loadWeather(forceRefresh = false): Promise<void> {
     if (err instanceof DOMException && err.name === 'AbortError') return;
     if (mySeq !== fetchSequence) return;
 
-    state.weather = null;
-    state.sliderOffset = 0;
+    const described = describeWeatherError(err);
     state.weatherLoading = false;
-    state.weatherError =
-      err instanceof Error ? err.message : 'Unable to reach weather service right now.';
+    state.weatherErrorCanRetry = described.showRetry;
+    if (isSameTarget && state.weather) {
+      state.weatherError = `Couldn't refresh weather. ${described.message} Showing forecast from ${formatDataAge(state.weather.fetchedAtMs)}.`;
+    } else {
+      state.weather = null;
+      state.sliderOffset = 0;
+      state.weatherError = described.message;
+    }
     renderTimeline();
     renderInspector();
     syncChart();
+  } finally {
+    if (mySeq === fetchSequence) {
+      dom.refreshBtn.classList.remove('is-spinning');
+    }
   }
 }
 
@@ -1060,6 +1199,7 @@ dom.resortSelect.addEventListener('change', () => {
 const handleUnitChange = (units: UnitSystem) => {
   state.units = units;
   writeStorage(STORAGE_KEYS.units, units);
+  syncWhatIfInputs();
   renderLegendUnits();
   renderProbeBar();
   renderNearbyChips();
@@ -1132,6 +1272,16 @@ dom.clearPinBtn.addEventListener('click', () => {
   syncChart();
 });
 
+dom.whatifPinBtn.addEventListener('click', applyWhatIfPin);
+const handleWhatIfKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    applyWhatIfPin();
+  }
+};
+dom.whatifTemp.addEventListener('keydown', handleWhatIfKeydown);
+dom.whatifRh.addEventListener('keydown', handleWhatIfKeydown);
+
 function checkAndRefreshIfStale(): void {
   if (state.weatherLoading) return;
   if (!state.weather) {
@@ -1183,6 +1333,7 @@ function init(): void {
   } else {
     syncUrlResortParam();
   }
+  syncWhatIfInputs();
   renderLegendUnits();
   syncPointerCopy();
   coarsePointerQuery?.addEventListener('change', syncPointerCopy);

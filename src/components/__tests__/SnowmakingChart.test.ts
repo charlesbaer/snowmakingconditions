@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { classifySnowmaking } from '../../lib/psychrometrics';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { classifySnowmaking, fToC } from '../../lib/psychrometrics';
 import { SnowmakingChart, type ChartState } from '../SnowmakingChart';
 
 class FakeElement {
@@ -7,6 +7,7 @@ class FakeElement {
   public children: FakeElement[] = [];
   public attributes: Record<string, string> = {};
   public textContent = '';
+  public listeners: Record<string, Array<(event: unknown) => void>> = {};
 
   constructor(tagName: string) {
     this.tagName = tagName;
@@ -29,7 +30,16 @@ class FakeElement {
     this.children = [...kids];
   }
 
-  addEventListener(): void {}
+  addEventListener(type: string, fn: (event: unknown) => void): void {
+    this.listeners[type] ??= [];
+    this.listeners[type].push(fn);
+  }
+
+  dispatch(type: string, event: unknown = {}): void {
+    for (const fn of this.listeners[type] ?? []) {
+      fn(event);
+    }
+  }
 
   getBoundingClientRect(): { width: number; height: number; left: number; top: number } {
     return { width: 880, height: 540, left: 0, top: 0 };
@@ -131,6 +141,55 @@ describe('SnowmakingChart', () => {
     // Forecast key offset dots (+12h, +24h) and labels must remain
     expect(forecastDots.length).toBeGreaterThan(0);
     expect(forecastLabels.length).toBeGreaterThan(0);
+  });
+
+  it('supports keyboard focus, arrow stepping, Enter pinning, and Escape clearing', () => {
+    const container = new FakeElement('div');
+    const onHover = vi.fn();
+    const onPin = vi.fn();
+    const onClearPin = vi.fn();
+
+    new SnowmakingChart(
+      container as unknown as HTMLElement,
+      {
+        units: 'imperial',
+        elevationMeters: 500,
+        resortLabel: 'Seven Springs',
+        current: { tempC: fToC(25), rh: 50 },
+        hourly: [],
+        showForecast: false,
+        activeOffsetHours: 0,
+        pinned: null,
+        hover: null,
+      },
+      { onHover, onPin, onClearPin },
+    );
+
+    const hitRect = container.querySelectorAll('.chart-hit-target')[0];
+    expect(hitRect.getAttribute('tabindex')).toBe('0');
+    expect(hitRect.getAttribute('role')).toBe('group');
+
+    hitRect.dispatch('focus');
+    expect(onHover).toHaveBeenLastCalledWith(
+      expect.objectContaining({ rh: 50 }),
+    );
+
+    const preventDefault = vi.fn();
+    hitRect.dispatch('keydown', { key: 'ArrowRight', shiftKey: false, preventDefault });
+    expect(preventDefault).toHaveBeenCalled();
+    const afterRight = onHover.mock.calls.at(-1)?.[0];
+    expect(afterRight.tempC).toBeCloseTo(fToC(26), 3);
+
+    hitRect.dispatch('keydown', { key: 'ArrowUp', shiftKey: true, preventDefault });
+    const afterUp = onHover.mock.calls.at(-1)?.[0];
+    expect(afterUp.rh).toBe(60);
+
+    hitRect.dispatch('keydown', { key: 'Enter', preventDefault });
+    expect(onPin).toHaveBeenCalledWith(expect.objectContaining({ rh: 60 }));
+
+    hitRect.dispatch('keydown', { key: 'Escape', preventDefault });
+    expect(onClearPin).toHaveBeenCalledTimes(1);
+    expect(onHover).toHaveBeenLastCalledWith(null);
   });
 
   it('places clustered forecast labels without overlapping other labels or dots', () => {
