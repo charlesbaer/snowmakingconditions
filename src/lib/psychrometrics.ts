@@ -30,10 +30,10 @@ export const SNOWMAKING_ZONES: Record<SnowmakingZoneId, SnowmakingAssessment> = 
     label: 'Optimal Snowmaking',
     shortLabel: 'Optimal',
     symbol: '✦',
-    summary: 'Prime cold, dry wet-bulb conditions for maximum snow output.',
+    summary: 'Prime cold wet-bulb conditions for maximum snow output.',
     recommendation:
       'Prime snowmaking weather — resorts with snowmaking can build base quickly when guns are running.',
-    snowQuality: 'Dry, light chalky snow',
+    snowQuality: 'Light, chalky snow',
     viable: true,
   },
   good: {

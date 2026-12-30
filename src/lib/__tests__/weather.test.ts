@@ -4,11 +4,15 @@ import {
   CACHE_TTL_MS,
   type WeatherHourlyPoint,
   buildDailyForecasts,
+  classifyDailyAssessment,
   findNextSnowmakingWindow,
   formatSnowmakingWindowMessage,
+  formatTimezoneShort,
   formatUpdatedTime,
   formatWindowStart,
   getActiveWindowDuration,
+  getChartCaptionText,
+  getProbeHintText,
   isWeatherStale,
   parseOpenMeteoResponse,
 } from '../weather';
@@ -120,6 +124,42 @@ describe('buildDailyForecasts', () => {
   it('returns empty array for empty input or non-positive maxDays', () => {
     expect(buildDailyForecasts([])).toEqual([]);
     expect(buildDailyForecasts([makePoint('2026-12-30', 10, 0, 20)], 0)).toEqual([]);
+  });
+});
+
+describe('classifyDailyAssessment', () => {
+  const makeDay = (wetBulbsF: number[]): WeatherHourlyPoint[] =>
+    wetBulbsF.map((wbF, idx) => makePoint('2026-12-31', idx, idx, wbF));
+
+  it('falls back from optimal to good when only 1 optimal hour and 5 good hours occur', () => {
+    const pts = makeDay([18, ...Array(5).fill(23), ...Array(18).fill(33)]);
+    expect(classifyDailyAssessment(pts).id).toBe('good');
+    expect(buildDailyForecasts(pts)[0].bestAssessment.id).toBe('good');
+  });
+
+  it('awards good cumulatively for 2 optimal hours plus 1 good hour', () => {
+    const pts = makeDay([18, 19, 23, ...Array(21).fill(33)]);
+    expect(classifyDailyAssessment(pts).id).toBe('good');
+  });
+
+  it('returns too-warm when only 2 marginal hours occur', () => {
+    const pts = makeDay([27, 27, ...Array(22).fill(33)]);
+    expect(classifyDailyAssessment(pts).id).toBe('too-warm');
+  });
+
+  it('returns too-warm when only 1 optimal hour occurs in a full day', () => {
+    const pts = makeDay([18, ...Array(23).fill(33)]);
+    expect(classifyDailyAssessment(pts).id).toBe('too-warm');
+  });
+
+  it('awards optimal when at least 3 optimal hours occur', () => {
+    const pts = makeDay([18, 19, 20, ...Array(21).fill(33)]);
+    expect(classifyDailyAssessment(pts).id).toBe('optimal');
+  });
+
+  it('caps required hours to remaining hours for late-night partial Today', () => {
+    const pts = makeDay([18, 19]);
+    expect(classifyDailyAssessment(pts).id).toBe('optimal');
   });
 });
 
@@ -417,5 +457,29 @@ describe('Snowmaking Window Helpers', () => {
     expect(formatSnowmakingWindowMessage(false, null, null, '2026-12-29', true)).toBe(
       'No snowmaking window in the 7-day forecast.',
     );
+  });
+});
+
+describe('timezone and touch copy helpers', () => {
+  it('formats common IANA timezones as familiar short labels and handles fallbacks', () => {
+    const ref = new Date('2026-12-30T12:00:00Z');
+    expect(formatTimezoneShort('America/New_York', ref)).toBe('ET');
+    expect(formatTimezoneShort('America/Chicago', ref)).toBe('CT');
+    expect(formatTimezoneShort('America/Denver', ref)).toBe('MT');
+    expect(formatTimezoneShort('America/Los_Angeles', ref)).toBe('PT');
+    expect(formatTimezoneShort('America/Anchorage', ref)).toBe('AKT');
+    expect(formatTimezoneShort('Local', ref)).toBe('Local');
+    expect(formatTimezoneShort('Invalid/Zone', ref)).toBe('Invalid/Zone');
+  });
+
+  it('uses tap wording on touch devices and move/click wording on pointer devices', () => {
+    expect(getProbeHintText(true)).toMatch(/tap/i);
+    expect(getProbeHintText(true)).not.toMatch(/move over|click/i);
+    expect(getProbeHintText(false)).toMatch(/move over/i);
+    expect(getProbeHintText(false)).toMatch(/click/i);
+
+    expect(getChartCaptionText(true)).toMatch(/tap/i);
+    expect(getChartCaptionText(true)).not.toMatch(/\bclick\b/i);
+    expect(getChartCaptionText(false)).toMatch(/\bclick\b/i);
   });
 });

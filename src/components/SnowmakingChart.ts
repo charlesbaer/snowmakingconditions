@@ -163,6 +163,131 @@ function sampleContourSegment(
   return pts;
 }
 
+export interface LabelTarget {
+  cx: number;
+  cy: number;
+  text: string;
+}
+
+export interface PointObstacle {
+  x: number;
+  y: number;
+  r: number;
+}
+
+export interface RectBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export interface PlacedForecastLabel {
+  x: number;
+  y: number;
+  text: string;
+  anchorX: number;
+  anchorY: number;
+  needsLeader: boolean;
+  box: RectBox;
+}
+
+const LABEL_HALF_W = 17;
+const LABEL_ASCENT = 11;
+const LABEL_DESCENT = 3;
+const LABEL_PAD = 3;
+
+const CANDIDATE_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+  [0, -12],
+  [0, 18],
+  [24, 4],
+  [-24, 4],
+  [20, -11],
+  [-20, -11],
+  [20, 17],
+  [-20, 17],
+  [0, -23],
+  [0, 29],
+  [34, 4],
+  [-34, 4],
+];
+
+function rectsOverlap(a: RectBox, b: RectBox): boolean {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+function circleIntersectsRect(c: PointObstacle, r: RectBox): boolean {
+  const closestX = Math.max(r.left, Math.min(c.x, r.right));
+  const closestY = Math.max(r.top, Math.min(c.y, r.bottom));
+  const dx = c.x - closestX;
+  const dy = c.y - closestY;
+  return dx * dx + dy * dy < c.r * c.r;
+}
+
+/**
+ * Place forecast offset labels (+12h, +24h, +48h, +72h) without overlapping
+ * plotted dots, callout badges, plot edges, or previously placed labels.
+ */
+export function placeForecastLabels(
+  targets: LabelTarget[],
+  pointObstacles: PointObstacle[],
+  boxObstacles: RectBox[],
+  plotBounds: RectBox,
+): PlacedForecastLabel[] {
+  const occupiedBoxes = [...boxObstacles];
+  const placed: PlacedForecastLabel[] = [];
+
+  for (const target of targets) {
+    for (const [dx, dy] of CANDIDATE_OFFSETS) {
+      const lx = target.cx + dx;
+      const ly = target.cy + dy;
+      const box: RectBox = {
+        left: lx - LABEL_HALF_W,
+        top: ly - LABEL_ASCENT,
+        right: lx + LABEL_HALF_W,
+        bottom: ly + LABEL_DESCENT,
+      };
+
+      if (
+        box.left < plotBounds.left ||
+        box.right > plotBounds.right ||
+        box.top < plotBounds.top ||
+        box.bottom > plotBounds.bottom
+      ) {
+        continue;
+      }
+
+      const padded: RectBox = {
+        left: box.left - LABEL_PAD,
+        top: box.top - LABEL_PAD,
+        right: box.right + LABEL_PAD,
+        bottom: box.bottom + LABEL_PAD,
+      };
+
+      if (occupiedBoxes.some((obs) => rectsOverlap(padded, obs))) {
+        continue;
+      }
+      if (pointObstacles.some((pt) => circleIntersectsRect(pt, padded))) {
+        continue;
+      }
+
+      occupiedBoxes.push(box);
+      placed.push({
+        x: lx,
+        y: ly,
+        text: target.text,
+        anchorX: target.cx,
+        anchorY: target.cy,
+        needsLeader: Math.hypot(dx, dy) > 18,
+        box,
+      });
+      break;
+    }
+  }
+
+  return placed;
+}
+
 export class SnowmakingChart {
   private readonly container: HTMLElement;
   private readonly callbacks: ChartCallbacks;
@@ -543,7 +668,9 @@ export class SnowmakingChart {
       this.staticLayer,
     );
     wbHeader.textContent =
-      this.state.units === 'imperial' ? 'Wet-Bulb Contours (°F)' : 'Wet-Bulb Contours (°C)';
+      this.state.units === 'imperial'
+        ? 'Constant Wet-Bulb Lines (°F)'
+        : 'Constant Wet-Bulb Lines (°C)';
 
     const topLabels: Array<{ x: number; text: string; emphasized: boolean }> = [];
     for (const contour of this.bounds.contours) {
@@ -795,25 +922,29 @@ export class SnowmakingChart {
 
     const pts = this.state.hourly;
     const baseOffset = pts[0].offsetHours;
-
     const keyRelativeOffsets = new Set([12, 24, 48, 72]);
-    const placedLabels: Array<{ x: number; y: number }> = [];
+
+    const pointObstacles: PointObstacle[] = [];
+    const boxObstacles: RectBox[] = [];
+    const labelTargets: LabelTarget[] = [];
+
     const callout = this.computeCalloutLayout();
     if (callout) {
-      placedLabels.push({ x: callout.cx, y: callout.cy });
+      pointObstacles.push({ x: callout.cx, y: callout.cy, r: 10 });
+      boxObstacles.push({
+        left: callout.bx - 6,
+        top: callout.by - 6,
+        right: callout.bx + callout.badgeWidth + 6,
+        bottom: callout.by + callout.badgeHeight + 6,
+      });
     }
 
-    const hitsCallout = (lx: number, ly: number): boolean => {
-      if (!callout) return false;
-      const padX = 20;
-      const padY = 10;
-      return (
-        lx >= callout.bx - padX &&
-        lx <= callout.bx + callout.badgeWidth + padX &&
-        ly >= callout.by - padY &&
-        ly <= callout.by + callout.badgeHeight + padY + 6
-      );
-    };
+    if (this.state.pinned) {
+      const p = this.state.pinned;
+      if (p.tempC >= this.bounds.minTempC && p.tempC <= this.bounds.maxTempC) {
+        pointObstacles.push({ x: this.xScale(p.tempC), y: this.yScale(p.rh), r: 9 });
+      }
+    }
 
     for (const pt of pts) {
       if (pt.tempC < this.bounds.minTempC || pt.tempC > this.bounds.maxTempC) continue;
@@ -827,32 +958,51 @@ export class SnowmakingChart {
           { cx, cy, r: 3.6, class: 'chart-forecast-dot' },
           this.forecastLayer,
         );
-
-        const ly = cy < MARGIN.top + 24 ? cy + 16 : cy - 9;
-        const collidesLabel = placedLabels.some(
-          (prev) => Math.hypot(prev.x - cx, prev.y - ly) < 34,
-        );
-        if (!collidesLabel && !hitsCallout(cx, ly)) {
-          placedLabels.push({ x: cx, y: ly });
-          const hourLabel = el(
-            'text',
-            {
-              x: cx,
-              y: ly,
-              'text-anchor': 'middle',
-              class: 'chart-forecast-label',
-            },
-            this.forecastLayer,
-          );
-          hourLabel.textContent = `+${rel}h`;
-        }
+        pointObstacles.push({ x: cx, y: cy, r: 5.5 });
+        labelTargets.push({ cx, cy, text: `+${rel}h` });
       } else if (rel % 3 === 0) {
         el(
           'circle',
           { cx, cy, r: 1.7, class: 'chart-forecast-dot-minor' },
           this.forecastLayer,
         );
+        pointObstacles.push({ x: cx, y: cy, r: 3.5 });
       }
+    }
+
+    const plotBounds: RectBox = {
+      left: MARGIN.left + 2,
+      top: MARGIN.top + 2,
+      right: MARGIN.left + PLOT_W - 2,
+      bottom: MARGIN.top + PLOT_H - 2,
+    };
+
+    const placed = placeForecastLabels(labelTargets, pointObstacles, boxObstacles, plotBounds);
+    for (const item of placed) {
+      if (item.needsLeader) {
+        el(
+          'line',
+          {
+            x1: item.anchorX,
+            y1: item.anchorY,
+            x2: item.x,
+            y2: item.y - 3,
+            class: 'chart-forecast-leader',
+          },
+          this.forecastLayer,
+        );
+      }
+      const hourLabel = el(
+        'text',
+        {
+          x: item.x,
+          y: item.y,
+          'text-anchor': 'middle',
+          class: 'chart-forecast-label',
+        },
+        this.forecastLayer,
+      );
+      hourLabel.textContent = item.text;
     }
   }
 
