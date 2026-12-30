@@ -710,17 +710,6 @@ export class SnowmakingChart {
 
     const pts = this.state.hourly;
     const baseOffset = pts[0].offsetHours;
-    const d = pts
-      .map((pt, i) => {
-        const clampedX = Math.max(
-          this.bounds.minTempC,
-          Math.min(this.bounds.maxTempC, pt.tempC),
-        );
-        return `${i === 0 ? 'M' : 'L'} ${this.xScale(clampedX).toFixed(2)} ${this.yScale(pt.rh).toFixed(2)}`;
-      })
-      .join(' ');
-
-    el('path', { d, class: 'chart-forecast-path' }, this.forecastLayer);
 
     const keyRelativeOffsets = new Set([12, 24, 48, 72]);
     const placedLabels: Array<{ x: number; y: number }> = [];
