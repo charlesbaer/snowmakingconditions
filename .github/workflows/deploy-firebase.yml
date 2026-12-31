@@ -10,121 +10,233 @@ on:
 permissions: {}
 
 jobs:
+  build:
+    name: Build Hosting Bundle
+    if: >-
+      github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event_name == 'pull_request' &&
+        !github.event.pull_request.draft &&
+        github.actor != 'dependabot[bot]' &&
+        github.event.pull_request.head.repo.full_name == github.repository
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Stage hosting bundle
+        run: |
+          rm -rf hosting-bundle
+          mkdir -p hosting-bundle
+          cp firebase.json hosting-bundle/firebase.json
+          cp -R dist hosting-bundle/dist
+
+      - name: Upload hosting bundle artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firebase-hosting-bundle
+          path: hosting-bundle
+          retention-days: 1
+          if-no-files-found: error
+
   deploy-live:
     name: Deploy Live (main)
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: build
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     concurrency:
       group: firebase-live
       cancel-in-progress: false
     permissions:
-      contents: read
+      id-token: write
+    environment:
+      name: firebase-live
+      url: ${{ steps.deploy_wif.outputs.details_url || steps.deploy_sa.outputs.details_url }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download hosting bundle artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          persist-credentials: false
+          name: firebase-hosting-bundle
+          path: .
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run unit tests
-        run: npm test
-
-      - name: Build production bundle
-        run: npm run build
 
       - name: Check Firebase configuration
         id: fb_check
         env:
           PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          WIF_PROVIDER: ${{ vars.FIREBASE_WIF_PROVIDER }}
+          WIF_SA: ${{ vars.FIREBASE_WIF_SERVICE_ACCOUNT }}
           HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
         run: |
-          if [ -z "$PROJECT_ID" ] && [ "$HAS_SA" != "true" ]; then
-            echo "::notice::Firebase Hosting deploy skipped: add repository variable FIREBASE_PROJECT_ID and secret FIREBASE_SERVICE_ACCOUNT to enable automated deploys."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          elif [ -z "$PROJECT_ID" ]; then
-            echo "::error::Missing repository variable FIREBASE_PROJECT_ID."
+          if [ -n "$WIF_PROVIDER" ] && [ -z "$WIF_SA" ]; then
+            echo "::error::Missing repository/environment variable FIREBASE_WIF_SERVICE_ACCOUNT."
             exit 1
-          elif [ "$HAS_SA" != "true" ]; then
-            echo "::error::Missing repository secret FIREBASE_SERVICE_ACCOUNT."
+          elif [ -z "$WIF_PROVIDER" ] && [ -n "$WIF_SA" ]; then
+            echo "::error::Missing repository/environment variable FIREBASE_WIF_PROVIDER."
+            exit 1
+          fi
+
+          HAS_WIF="false"
+          if [ -n "$WIF_PROVIDER" ] && [ -n "$WIF_SA" ]; then
+            HAS_WIF="true"
+          fi
+
+          if [ -z "$PROJECT_ID" ] && [ "$HAS_WIF" != "true" ] && [ "$HAS_SA" != "true" ]; then
+            echo "::notice::Firebase Hosting deploy skipped: configure FIREBASE_PROJECT_ID and Workload Identity Federation (FIREBASE_WIF_PROVIDER + FIREBASE_WIF_SERVICE_ACCOUNT) or FIREBASE_SERVICE_ACCOUNT on the firebase-live environment."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "use_wif=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$PROJECT_ID" ]; then
+            echo "::error::Missing variable FIREBASE_PROJECT_ID."
+            exit 1
+          elif [ "$HAS_WIF" != "true" ] && [ "$HAS_SA" != "true" ]; then
+            echo "::error::Missing Firebase credentials: configure WIF variables or secret FIREBASE_SERVICE_ACCOUNT on the firebase-live environment."
             exit 1
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "use_wif=$HAS_WIF" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Deploy to Firebase Hosting (live)
-        if: steps.fb_check.outputs.ready == 'true'
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        if: steps.fb_check.outputs.ready == 'true' && steps.fb_check.outputs.use_wif == 'true'
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.FIREBASE_WIF_PROVIDER }}
+          service_account: ${{ vars.FIREBASE_WIF_SERVICE_ACCOUNT }}
+
+      - name: Deploy to Firebase Hosting (live, WIF)
+        id: deploy_wif
+        if: steps.fb_check.outputs.ready == 'true' && steps.fb_check.outputs.use_wif == 'true'
         uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
         with:
-          repoToken: ${{ github.token }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: live
+          firebaseToolsVersion: '16.0.1'
+          disableComment: true
+
+      - name: Deploy to Firebase Hosting (live, service account)
+        id: deploy_sa
+        if: steps.fb_check.outputs.ready == 'true' && steps.fb_check.outputs.use_wif != 'true'
+        uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
+        with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
           channelId: live
+          firebaseToolsVersion: '16.0.1'
+          disableComment: true
 
   deploy-preview:
     name: Deploy PR Preview
-    # Only deploy same-repo PRs so fork PRs cannot access deployment credentials.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: build
+    # Only deploy non-draft, non-Dependabot, same-repo PRs so untrusted code cannot access credentials.
+    if: >-
+      github.event_name == 'pull_request' &&
+      !github.event.pull_request.draft &&
+      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     concurrency:
       group: firebase-preview-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     permissions:
-      contents: read
+      id-token: write
       pull-requests: write
       checks: write
+    environment:
+      name: firebase-preview
+      url: ${{ steps.deploy_wif.outputs.details_url || steps.deploy_sa.outputs.details_url }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download hosting bundle artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          persist-credentials: false
+          name: firebase-hosting-bundle
+          path: .
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run unit tests
-        run: npm test
-
-      - name: Build production bundle
-        run: npm run build
 
       - name: Check Firebase configuration
         id: fb_check
         env:
           PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          WIF_PROVIDER: ${{ vars.FIREBASE_WIF_PROVIDER }}
+          WIF_SA: ${{ vars.FIREBASE_WIF_SERVICE_ACCOUNT }}
           HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
         run: |
-          if [ -z "$PROJECT_ID" ] && [ "$HAS_SA" != "true" ]; then
-            echo "::notice::Firebase Hosting preview deploy skipped: add repository variable FIREBASE_PROJECT_ID and secret FIREBASE_SERVICE_ACCOUNT to enable automated deploys."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          elif [ -z "$PROJECT_ID" ]; then
-            echo "::error::Missing repository variable FIREBASE_PROJECT_ID."
+          if [ -n "$WIF_PROVIDER" ] && [ -z "$WIF_SA" ]; then
+            echo "::error::Missing repository/environment variable FIREBASE_WIF_SERVICE_ACCOUNT."
             exit 1
-          elif [ "$HAS_SA" != "true" ]; then
-            echo "::error::Missing repository secret FIREBASE_SERVICE_ACCOUNT."
+          elif [ -z "$WIF_PROVIDER" ] && [ -n "$WIF_SA" ]; then
+            echo "::error::Missing repository/environment variable FIREBASE_WIF_PROVIDER."
             exit 1
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Deploy to Firebase Hosting (preview channel)
-        if: steps.fb_check.outputs.ready == 'true'
+          HAS_WIF="false"
+          if [ -n "$WIF_PROVIDER" ] && [ -n "$WIF_SA" ]; then
+            HAS_WIF="true"
+          fi
+
+          if [ -z "$PROJECT_ID" ] || { [ "$HAS_WIF" != "true" ] && [ "$HAS_SA" != "true" ]; }; then
+            echo "::notice::Firebase Hosting preview deploy skipped: configure FIREBASE_PROJECT_ID and least-privilege preview credentials (WIF or FIREBASE_SERVICE_ACCOUNT) on the firebase-preview environment to enable PR previews."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "use_wif=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "use_wif=$HAS_WIF" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        if: steps.fb_check.outputs.ready == 'true' && steps.fb_check.outputs.use_wif == 'true'
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.FIREBASE_WIF_PROVIDER }}
+          service_account: ${{ vars.FIREBASE_WIF_SERVICE_ACCOUNT }}
+
+      - name: Deploy to Firebase Hosting (preview channel, WIF)
+        id: deploy_wif
+        if: steps.fb_check.outputs.ready == 'true' && steps.fb_check.outputs.use_wif == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
+        with:
+          repoToken: ${{ github.token }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          firebaseToolsVersion: '16.0.1'
+          expires: 7d
+
+      - name: Deploy to Firebase Hosting (preview channel, service account)
+        id: deploy_sa
+        if: steps.fb_check.outputs.ready == 'true' && steps.fb_check.outputs.use_wif != 'true'
         uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
         with:
           repoToken: ${{ github.token }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          firebaseToolsVersion: '16.0.1'
           expires: 7d

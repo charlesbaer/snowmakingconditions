@@ -222,6 +222,49 @@ describe('parseOpenMeteoResponse', () => {
         'mid',
       ),
     ).toThrow(/timestamp/i);
+
+    expect(() =>
+      parseOpenMeteoResponse(
+        {
+          current: {
+            time: '2026-12-29T01:00 trailing text',
+            temperature_2m: -5,
+            relative_humidity_2m: 50,
+          },
+        },
+        sampleResort,
+        'mid',
+      ),
+    ).toThrow(/timestamp/i);
+  });
+
+  it('skips hourly timestamps with trailing text and accepts optional seconds', () => {
+    const parsed = parseOpenMeteoResponse(
+      {
+        current: {
+          time: '2026-12-29T01:00:00',
+          temperature_2m: -5,
+          relative_humidity_2m: 70,
+        },
+        hourly: {
+          time: [
+            '2026-12-29T01:00',
+            '2026-12-29T02:00 trailing text',
+            '2026-12-29T03:00:00',
+          ],
+          temperature_2m: [-5, -4, -6],
+          relative_humidity_2m: [70, 72, 68],
+        },
+      },
+      sampleResort,
+      'mid',
+      1000,
+    );
+
+    expect(parsed.hourly.map((pt) => pt.time)).toEqual([
+      '2026-12-29T01:00',
+      '2026-12-29T03:00:00',
+    ]);
   });
 
   it('sanitizes suspicious timezones, clamps wind, and skips malformed hourly entries', () => {

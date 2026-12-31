@@ -3,8 +3,8 @@ import { defineConfig, type Plugin } from 'vite';
 const PRODUCTION_CSP = [
   "default-src 'none'",
   "script-src 'self'",
-  "style-src 'self' https://fonts.googleapis.com",
-  "font-src https://fonts.gstatic.com",
+  "style-src 'self'",
+  "font-src 'self'",
   "img-src 'self' data:",
   "connect-src https://api.open-meteo.com",
   "object-src 'none'",
@@ -40,5 +40,6 @@ export default defineConfig({
     target: 'es2022',
     outDir: 'dist',
     emptyOutDir: true,
+    assetsInlineLimit: 0,
   },
 });
