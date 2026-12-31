@@ -46,15 +46,17 @@ This app is 100% static (zero backend, zero API keys) and uses `base: './'` in `
 - **Cloudflare Pages / Netlify / Vercel / Firebase Hosting**: All offer generous free tiers that deploy directly from a **private** GitHub repo using `npm run build` and output directory `dist`.
 
 ## Security
-- **Strict CSP & Trusted Types**: Production builds inject a `<meta http-equiv="Content-Security-Policy">` policy via [vite.config.ts](vite.config.ts) restricting scripts, styles, fonts, images, and `connect-src` (`https://api.open-meteo.com` only) and enforcing `require-trusted-types-for 'script'`.
-- **Zero `innerHTML` & strict parsing**: All UI rendering uses safe DOM APIs (`createElement`, `textContent`, `replaceChildren`). Open-Meteo responses are validated for finite physical ranges, ISO timestamps, and safe timezone strings, with a 12s timeout and bounded cache. Resort packs enforce strict ID slugs, length limits, and reject prototype-pollution keys.
-- **Privacy & Referrer Hygiene**: Sends `no-referrer` on the document, Google Fonts links, and Open-Meteo fetches (`credentials: 'omit'`). Geolocation coordinates stay strictly in the browser and are never transmitted directly (only the selected resort's coordinates are queried).
-- **CI/CD Hardening**: GitHub Actions pins all actions to commit SHAs, disables `persist-credentials`, and scopes `pages: write`/`id-token: write` exclusively to the `deploy` job.
-- **Recommended HTTP-only headers** (not enforceable via `<meta>` on GitHub Pages — configure when deploying on Cloudflare Pages, Netlify, or Firebase Hosting):
+- **Strict CSP & Trusted Types**: Production builds inject a `<meta http-equiv="Content-Security-Policy">` policy via [vite.config.ts](vite.config.ts) restricting scripts, styles, fonts, and images to `'self'` (plus `data:` for the favicon), `connect-src` to `https://api.open-meteo.com` only, and enforcing `require-trusted-types-for 'script'`.
+- **Zero `innerHTML` & strict parsing**: All UI rendering uses safe DOM APIs (`createElement`, `textContent`, `replaceChildren`). Open-Meteo responses are validated for finite physical ranges, anchored ISO timestamps, and safe timezone strings, with a 12s timeout and bounded cache. Resort packs enforce strict ID slugs, length limits, and reject prototype-pollution keys.
+- **Privacy & Referrer Hygiene**: Fonts are self-hosted (no requests to Google Fonts). Sends `no-referrer` on the document and Open-Meteo fetches (`credentials: 'omit'`). Geolocation coordinates stay strictly in the browser and are never transmitted directly (only the selected resort's coordinates are queried).
+- **CI/CD Hardening**: GitHub Actions pins all actions to commit SHAs, pins `firebase-tools`, isolates build jobs from deployment jobs, disables `persist-credentials`, and scopes deployment credentials to dedicated environments (`github-pages`, `firebase-live`, and `firebase-preview`).
+- **HTTP-only headers** (configured in [firebase.json](firebase.json); not enforceable via `<meta>` on GitHub Pages — configure similarly on Cloudflare Pages or Netlify):
   - `Content-Security-Policy: frame-ancestors 'none'`
+  - `Strict-Transport-Security: max-age=31536000; includeSubDomains`
+  - `Cross-Origin-Opener-Policy: same-origin`
   - `X-Frame-Options: DENY`
   - `X-Content-Type-Options: nosniff`
-  - `Permissions-Policy: camera=(), microphone=(), geolocation=(self)`
+  - `Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()`
 
 ## Attribution
-Weather data provided by [Open-Meteo](https://open-meteo.com/) under CC BY 4.0.
+Weather data provided by [Open-Meteo](https://open-meteo.com/) under CC BY 4.0. Self-hosted fonts [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) are licensed under the SIL Open Font License 1.1.

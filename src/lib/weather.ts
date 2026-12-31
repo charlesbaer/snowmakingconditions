@@ -24,7 +24,7 @@ const MIN_VALID_RH = 0;
 const MAX_VALID_RH = 100;
 const MAX_VALID_WIND_KMH = 400;
 
-const ISO_HOUR_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const ISO_HOUR_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/;
 const TIMEZONE_RE = /^[A-Za-z0-9_/+.-]{1,64}$/;
 
 export interface WeatherCurrent {
