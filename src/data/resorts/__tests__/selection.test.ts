@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { resolveInitialResort } from '../selection';
-import { getAllResorts } from '../index';
+import { DEFAULT_RESORT_ID, resolveInitialResort } from '../selection';
+import { getAllResorts, getResortById } from '../index';
 
-const DEFAULT = 'us-vt-killington';
+const DEFAULT = DEFAULT_RESORT_ID;
 const SAVED = getAllResorts().find((r) => r.id !== DEFAULT)!.id;
 
 describe('initial resort selection', () => {
@@ -51,6 +51,19 @@ describe('initial resort selection', () => {
   it('keeps the existing first-catalog-resort fallback when the configured default is absent', () => {
     expect(resolveInitialResort(null, null, 'unknown-default')).toEqual({
       resortId: getAllResorts()[0].id, unknownLinkedResort: false,
+    });
+  });
+  it('defaults to Seven Springs PA as the configured default resort', () => {
+    expect(DEFAULT_RESORT_ID).toBe('us-pa-seven-springs');
+    const resort = getResortById(DEFAULT_RESORT_ID);
+    expect(resort).toBeDefined();
+    expect(resort?.name).toBe('Seven Springs');
+    expect(resort?.stateOrRegion).toBe('PA');
+  });
+  it('resolves the configured default resort when no URL or storage is present', () => {
+    expect(resolveInitialResort(null, null)).toEqual({
+      resortId: 'us-pa-seven-springs',
+      unknownLinkedResort: false,
     });
   });
 });

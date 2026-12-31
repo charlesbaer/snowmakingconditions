@@ -1,9 +1,11 @@
 import { getAllResorts, getResortById } from './index';
 
+export const DEFAULT_RESORT_ID = 'us-pa-seven-springs';
+
 export function resolveInitialResort(
   fromUrl: string | null,
   fromStorage: string | null,
-  defaultResortId: string,
+  defaultResortId: string = DEFAULT_RESORT_ID,
 ): { resortId: string; unknownLinkedResort: boolean } {
   if (fromUrl && getResortById(fromUrl)) return { resortId: fromUrl, unknownLinkedResort: false };
   const unknownLinkedResort = fromUrl !== null;
