@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import htmlContent from '../../../index.html?raw';
+
+describe('Calculation Methodology Section (index.html)', () => {
+  it('includes the clearly labeled methodology section and heading', () => {
+    expect(htmlContent).toContain('id="methodology-heading"');
+    expect(htmlContent).toContain('aria-labelledby="methodology-heading"');
+    expect(htmlContent).toContain('How this data was calculated</h2>');
+  });
+
+  it('contains all 4 key topic cards in semantic structure', () => {
+    expect(htmlContent).toContain('Weather Data &amp; Models</h3>');
+    expect(htmlContent).toContain('How Elevation Is Established</h3>');
+    expect(htmlContent).toContain('Where the Math &amp; Thresholds Come From</h3>');
+    expect(htmlContent).toContain('Real-World Limitations &amp; Disclaimers</h3>');
+  });
+
+  it('explains weather data sources, models, and refresh cadence', () => {
+    expect(htmlContent).toContain('https://open-meteo.com/');
+    expect(htmlContent).toContain('Open-Meteo');
+    expect(htmlContent).toContain('8-day hourly forecast');
+    expect(htmlContent).toContain('NOAA HRRR');
+    expect(htmlContent).toContain('RRFS');
+    expect(htmlContent).toContain('NOAA GFS');
+    expect(htmlContent).toContain('ECMWF IFS');
+    expect(htmlContent).toContain('10 minutes');
+    expect(htmlContent).toContain('refresh button');
+  });
+
+  it('honestly explains resort elevation origin and mid-mountain calculation', () => {
+    expect(htmlContent).toContain('approximate figures compiled from commonly published ski-resort stats');
+    expect(htmlContent).toContain('AI model\'s built-in knowledge of published resort data rather than pulled from Google Maps, USGS, or an automated web scrape');
+    expect(htmlContent).toContain('halfway point between each resort\'s base and summit elevations');
+    expect(htmlContent).toContain('estimate air pressure for the wet-bulb calculation');
+  });
+
+  it('details the wet-bulb math, ISA formula, and industry thresholds', () => {
+    expect(htmlContent).toContain('Arden Buck (1981) equation');
+    expect(htmlContent).toContain('International Standard Atmosphere (ISA)');
+    expect(htmlContent).toContain('psychrometric energy-balance equation');
+    expect(htmlContent).toContain('HKD Snowmakers');
+    expect(htmlContent).toContain('TechnoAlpin');
+    expect(htmlContent).toContain('Optimal:');
+    expect(htmlContent).toContain('Good:');
+    expect(htmlContent).toContain('Marginal:');
+    expect(htmlContent).toContain('Too Warm:');
+  });
+
+  it('includes all three required real-world disclaimers', () => {
+    expect(htmlContent).toContain('Weather model vs. on-hill sensor:');
+    expect(htmlContent).toContain('1–4°F');
+    expect(htmlContent).toContain('Gun &amp; water differences:');
+    expect(htmlContent).toContain('Snomax');
+    expect(htmlContent).toContain('28°F wet-bulb is a rule of thumb');
+    expect(htmlContent).toContain('Approximate resort elevations &amp; standard pressure:');
+    expect(htmlContent).toContain('open an issue');
+  });
+
+  it('contains no internal code identifiers, variable names, or source file paths in the methodology text', () => {
+    const methodologySectionMatch = htmlContent.match(
+      /<section class="methodology-section"[\s\S]*?<\/section>/,
+    );
+    expect(methodologySectionMatch).not.toBeNull();
+    const sectionHtml = methodologySectionMatch ? methodologySectionMatch[0] : '';
+
+    // Must not refer to source files, functions, internal variables, or query params
+    const forbiddenIdentifiers = [
+      'psychrometrics.ts',
+      'weather.ts',
+      'schema.ts',
+      'solveWetBulb',
+      'fToC',
+      'cToF',
+      'tempC',
+      'wetBulbC',
+      'parseOpenMeteoResponse',
+      'hourly=',
+      'temperature_2m',
+      'relative_humidity_2m',
+    ];
+
+    for (const id of forbiddenIdentifiers) {
+      expect(sectionHtml).not.toContain(id);
+    }
+
+    // Must not have inline styles or inline scripts
+    expect(sectionHtml).not.toMatch(/style\s*=/i);
+    expect(sectionHtml).not.toContain('<script');
+  });
+});
