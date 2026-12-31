@@ -1,0 +1,130 @@
+name: Deploy to Firebase Hosting
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  deploy-live:
+    name: Deploy Live (main)
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: firebase-live
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Check Firebase configuration
+        id: fb_check
+        env:
+          PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        run: |
+          if [ -z "$PROJECT_ID" ] && [ "$HAS_SA" != "true" ]; then
+            echo "::notice::Firebase Hosting deploy skipped: add repository variable FIREBASE_PROJECT_ID and secret FIREBASE_SERVICE_ACCOUNT to enable automated deploys."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$PROJECT_ID" ]; then
+            echo "::error::Missing repository variable FIREBASE_PROJECT_ID."
+            exit 1
+          elif [ "$HAS_SA" != "true" ]; then
+            echo "::error::Missing repository secret FIREBASE_SERVICE_ACCOUNT."
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy to Firebase Hosting (live)
+        if: steps.fb_check.outputs.ready == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
+        with:
+          repoToken: ${{ github.token }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: live
+
+  deploy-preview:
+    name: Deploy PR Preview
+    # Only deploy same-repo PRs so fork PRs cannot access deployment credentials.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: firebase-preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Check Firebase configuration
+        id: fb_check
+        env:
+          PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        run: |
+          if [ -z "$PROJECT_ID" ] && [ "$HAS_SA" != "true" ]; then
+            echo "::notice::Firebase Hosting preview deploy skipped: add repository variable FIREBASE_PROJECT_ID and secret FIREBASE_SERVICE_ACCOUNT to enable automated deploys."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$PROJECT_ID" ]; then
+            echo "::error::Missing repository variable FIREBASE_PROJECT_ID."
+            exit 1
+          elif [ "$HAS_SA" != "true" ]; then
+            echo "::error::Missing repository secret FIREBASE_SERVICE_ACCOUNT."
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy to Firebase Hosting (preview channel)
+        if: steps.fb_check.outputs.ready == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
+        with:
+          repoToken: ${{ github.token }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          expires: 7d
