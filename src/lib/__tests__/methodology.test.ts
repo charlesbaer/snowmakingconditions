@@ -8,11 +8,11 @@ describe('Calculation Methodology Section (index.html)', () => {
     expect(htmlContent).toContain('How this data was calculated</h2>');
   });
 
-  it('contains all 4 key topic cards in semantic structure', () => {
+  it('contains all key topic cards and disclaimers in semantic structure', () => {
     expect(htmlContent).toContain('Weather Data &amp; Models</h3>');
     expect(htmlContent).toContain('How Elevation Is Established</h3>');
     expect(htmlContent).toContain('Where the Math &amp; Thresholds Come From</h3>');
-    expect(htmlContent).toContain('Real-World Limitations &amp; Disclaimers</h3>');
+    expect(htmlContent).toContain('Real-World Limitations &amp; Disclaimers</h2>');
   });
 
   it('explains weather data sources, models, and refresh cadence', () => {
@@ -100,6 +100,39 @@ describe('Timeline Methodology Link (index.html)', () => {
     expect(timelineIndex).toBeGreaterThan(-1);
     expect(linkIndex).toBeGreaterThan(timelineIndex);
     expect(figureHtml).toContain('How this was calculated</a>');
+  });
+});
+
+describe('Collapsible Explainer, Methodology & Disclaimers Sections (index.html)', () => {
+  it('renders How Snowmaking Works in a collapsed-by-default details element', () => {
+    const explainerMatch = htmlContent.match(/<section class="explainer-section"[\s\S]*?<\/section>/);
+    expect(explainerMatch).not.toBeNull();
+    const html = explainerMatch ? explainerMatch[0] : '';
+    expect(html).toContain('<details class="reference-details" id="explainer-details">');
+    expect(html).not.toMatch(/<details[^>]*\bopen\b/);
+    expect(html).toContain('<summary class="reference-summary">');
+    expect(html).toContain('How Snowmaking Works</h2>');
+  });
+
+  it('renders How this data was calculated in a collapsed-by-default details element', () => {
+    const methodologyMatch = htmlContent.match(/<section class="methodology-section"[\s\S]*?<\/section>/);
+    expect(methodologyMatch).not.toBeNull();
+    const html = methodologyMatch ? methodologyMatch[0] : '';
+    expect(html).toContain('<details class="reference-details" id="methodology-details">');
+    expect(html).not.toMatch(/<details[^>]*\bopen\b/);
+    expect(html).toContain('<summary class="reference-summary">');
+    expect(html).toContain('id="methodology-heading"');
+  });
+
+  it('renders Real-World Limitations & Disclaimers as a standalone collapsed-by-default section', () => {
+    const disclaimersMatch = htmlContent.match(/<section class="disclaimers-section"[\s\S]*?<\/section>/);
+    expect(disclaimersMatch).not.toBeNull();
+    const html = disclaimersMatch ? disclaimersMatch[0] : '';
+    expect(html).toContain('<details class="reference-details" id="disclaimers-details">');
+    expect(html).not.toMatch(/<details[^>]*\bopen\b/);
+    expect(html).toContain('<summary class="reference-summary">');
+    expect(html).toContain('id="disclaimers-heading"');
+    expect(html).toContain('Real-World Limitations &amp; Disclaimers</h2>');
   });
 });
 
