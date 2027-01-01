@@ -1887,6 +1887,7 @@ input[type='range'].timeline-slider:focus-visible {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: center;
   gap: 0.5rem 1.5rem;
 }
 
@@ -1897,6 +1898,10 @@ input[type='range'].timeline-slider:focus-visible {
 .footer-inner a {
   color: var(--accent);
   font-weight: 600;
+}
+
+.footer-inner a:hover {
+  color: var(--accent-hover);
 }
 
 /* Responsive breakpoints */

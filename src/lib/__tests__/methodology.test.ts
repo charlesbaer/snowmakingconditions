@@ -123,7 +123,7 @@ describe('Collapsible Explainer, Methodology & Disclaimers Sections (index.html)
 });
 
 describe('Site Footer (index.html)', () => {
-  it('contains a link to the GitHub repository with secure attributes', () => {
+  it('contains a link to the GitHub repository with secure attributes on the left side of the footer', () => {
     const footerMatch = htmlContent.match(/<footer class="site-footer"[\s\S]*?<\/footer>/);
     expect(footerMatch).not.toBeNull();
     const footerHtml = footerMatch ? footerMatch[0] : '';
@@ -132,5 +132,12 @@ describe('Site Footer (index.html)', () => {
     expect(footerHtml).toContain('rel="noopener noreferrer"');
     expect(footerHtml).toContain('target="_blank"');
     expect(footerHtml).toContain('GitHub');
+
+    // Verify GitHub link appears in the first paragraph on the left alongside Open-Meteo attribution
+    const firstParagraphMatch = footerHtml.match(/<p>([\s\S]*?)<\/p>/);
+    expect(firstParagraphMatch).not.toBeNull();
+    const firstParagraph = firstParagraphMatch ? firstParagraphMatch[1] : '';
+    expect(firstParagraph).toContain('Open-Meteo');
+    expect(firstParagraph).toContain('https://github.com/charlesbaer/snowmakingconditions');
   });
 });
