@@ -12,7 +12,7 @@ import {
   getResortElevationMeters,
   getSubregions,
 } from './data/resorts';
-import { resolveInitialResort } from './data/resorts/selection';
+import { DEFAULT_RESORT_ID, resolveInitialResort } from './data/resorts/selection';
 import { HourlyTimeline } from './components/HourlyTimeline';
 import { type ChartPoint, SnowmakingChart } from './components/SnowmakingChart';
 import {
@@ -55,7 +55,6 @@ import {
 
 type ThemePreference = 'auto' | 'light' | 'dark';
 
-const DEFAULT_RESORT_ID = 'us-vt-killington';
 const STORAGE_KEYS = {
   resortId: 'snowmaking.resortId',
   units: 'snowmaking.units',
