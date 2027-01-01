@@ -320,101 +320,122 @@
 
       <!-- Concise Explainer -->
       <section class="explainer-section" aria-labelledby="explainer-heading">
-        <h2 id="explainer-heading" class="section-heading">How Snowmaking Works</h2>
-        <div class="explainer-grid">
-          <article class="explainer-card">
-            <h3>Wet-Bulb Beats Air Temp</h3>
-            <p>
-              Water droplets shot from snowguns cool down as a tiny fraction evaporates into the surrounding air. The lowest temperature they can reach is the <strong>wet-bulb temperature</strong>—combining air temperature, humidity, and elevation pressure.
-            </p>
-          </article>
-          <article class="explainer-card">
-            <h3>Dry Air Helps Above Freezing</h3>
-            <p>
-              When humidity is very low (for example 15–25% RH), evaporative cooling drops droplets well below freezing even when the thermometer reads 35°F to 38°F (2°C to 3°C), letting resorts keep guns running during dry shoulder seasons.
-            </p>
-          </article>
-          <article class="explainer-card">
-            <h3>Elevation Matters</h3>
-            <p>
-              Higher mountain elevations have lower barometric pressure, which speeds up evaporation and pushes wet-bulb temperature slightly lower for the same temperature and humidity—plus air is naturally cooler as you climb.
-            </p>
-          </article>
-        </div>
+        <details class="reference-details" id="explainer-details">
+          <summary class="reference-summary">
+            <h2 id="explainer-heading" class="section-heading">How Snowmaking Works</h2>
+          </summary>
+          <div class="section-details-body">
+            <div class="explainer-grid">
+              <article class="explainer-card">
+                <h3>Wet-Bulb Beats Air Temp</h3>
+                <p>
+                  Water droplets shot from snowguns cool down as a tiny fraction evaporates into the surrounding air. The lowest temperature they can reach is the <strong>wet-bulb temperature</strong>—combining air temperature, humidity, and elevation pressure.
+                </p>
+              </article>
+              <article class="explainer-card">
+                <h3>Dry Air Helps Above Freezing</h3>
+                <p>
+                  When humidity is very low (for example 15–25% RH), evaporative cooling drops droplets well below freezing even when the thermometer reads 35°F to 38°F (2°C to 3°C), letting resorts keep guns running during dry shoulder seasons.
+                </p>
+              </article>
+              <article class="explainer-card">
+                <h3>Elevation Matters</h3>
+                <p>
+                  Higher mountain elevations have lower barometric pressure, which speeds up evaporation and pushes wet-bulb temperature slightly lower for the same temperature and humidity—plus air is naturally cooler as you climb.
+                </p>
+              </article>
+            </div>
+          </div>
+        </details>
       </section>
 
-      <!-- Calculation Methodology and Disclaimers -->
+      <!-- Calculation Methodology -->
       <section class="methodology-section" aria-labelledby="methodology-heading">
-        <h2 id="methodology-heading" class="section-heading">How this data was calculated</h2>
-        <div class="methodology-grid">
-          <article class="methodology-card">
-            <h3>Weather Data &amp; Models</h3>
-            <p>
-              Weather data comes from <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, an open-source weather service providing an 8-day hourly forecast for each resort's location and selected elevation in the resort's local time zone.
-            </p>
-            <p>
-              Open-Meteo automatically selects its "best match" blend of weather models for each location and forecast timeframe:
-            </p>
-            <ul>
-              <li><strong>Short-range US high-resolution models</strong> (such as NOAA HRRR, ~3 km grid): updated every hour</li>
-              <li><strong>Regional North America models</strong> (such as RRFS): typically updated every 1–6 hours</li>
-              <li><strong>Global models</strong> (such as NOAA GFS and ECMWF IFS) for days 3–8: updated every 6 hours</li>
-            </ul>
-            <p>
-              The app keeps recently loaded weather data for 10 minutes and automatically checks for a fresh update while the page is open or when you return to the tab. Clicking the refresh button fetches the latest available data right away.
-            </p>
-          </article>
+        <details class="reference-details" id="methodology-details">
+          <summary class="reference-summary">
+            <h2 id="methodology-heading" class="section-heading">How this data was calculated</h2>
+          </summary>
+          <div class="section-details-body">
+            <div class="methodology-grid">
+              <article class="methodology-card">
+                <h3>Weather Data &amp; Models</h3>
+                <p>
+                  Weather data comes from <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, an open-source weather service providing an 8-day hourly forecast for each resort's location and selected elevation in the resort's local time zone.
+                </p>
+                <p>
+                  Open-Meteo automatically selects its "best match" blend of weather models for each location and forecast timeframe:
+                </p>
+                <ul>
+                  <li><strong>Short-range US high-resolution models</strong> (such as NOAA HRRR, ~3 km grid): updated every hour</li>
+                  <li><strong>Regional North America models</strong> (such as RRFS): typically updated every 1–6 hours</li>
+                  <li><strong>Global models</strong> (such as NOAA GFS and ECMWF IFS) for days 3–8: updated every 6 hours</li>
+                </ul>
+                <p>
+                  The app keeps recently loaded weather data for 10 minutes and automatically checks for a fresh update while the page is open or when you return to the tab. Clicking the refresh button fetches the latest available data right away.
+                </p>
+              </article>
 
-          <article class="methodology-card">
-            <h3>How Elevation Is Established</h3>
-            <p>
-              Resort base and summit elevations (and map coordinates) are approximate figures compiled from commonly published ski-resort stats. The original list was seeded using an AI model's built-in knowledge of published resort data rather than pulled from Google Maps, USGS, or an automated web scrape, with additional resorts added from submitted requests.
-            </p>
-            <p>
-              Mid-mountain is calculated as the halfway point between each resort's base and summit elevations.
-            </p>
-            <p>
-              The selected elevation (base, mid, or summit) is sent to Open-Meteo so the forecast reflects that height on the mountain, and it is also used to estimate air pressure for the wet-bulb calculation.
-            </p>
-          </article>
+              <article class="methodology-card">
+                <h3>How Elevation Is Established</h3>
+                <p>
+                  Resort base and summit elevations (and map coordinates) are approximate figures compiled from commonly published ski-resort stats. The original list was seeded using an AI model's built-in knowledge of published resort data rather than pulled from Google Maps, USGS, or an automated web scrape, with additional resorts added from submitted requests.
+                </p>
+                <p>
+                  Mid-mountain is calculated as the halfway point between each resort's base and summit elevations.
+                </p>
+                <p>
+                  The selected elevation (base, mid, or summit) is sent to Open-Meteo so the forecast reflects that height on the mountain, and it is also used to estimate air pressure for the wet-bulb calculation.
+                </p>
+              </article>
 
-          <article class="methodology-card">
-            <h3>Where the Math &amp; Thresholds Come From</h3>
-            <p>
-              <strong>Humidity-to-vapor-pressure curve:</strong> Calculated using the Arden Buck (1981) equation over liquid water, which matches standard aspirated psychrometers and published snowmaking charts.
-            </p>
-            <p>
-              <strong>Air pressure adjustment:</strong> Estimated from elevation using the International Standard Atmosphere (ISA) formula, since thinner air at higher altitudes speeds up evaporation and slightly lowers wet-bulb temperature.
-            </p>
-            <p>
-              <strong>Wet-bulb calculation &amp; chart lines:</strong> Solved directly from the psychrometric energy-balance equation (rather than using a coarse shortcut formula), so the curves drawn on the chart always match the displayed readout.
-            </p>
-            <p>
-              <strong>Snowmaking zone thresholds:</strong> Based on standard ski-industry rules of thumb (matching guidance published by snowgun manufacturers such as HKD Snowmakers, which lists 28°F / −2°C wet-bulb start-up, and TechnoAlpin, which cites −2.5°C / ~27.5°F wet-bulb):
-            </p>
-            <ul>
-              <li><strong>Optimal:</strong> 20°F (−6.7°C) wet-bulb or colder</li>
-              <li><strong>Good:</strong> 20–25°F (−6.7°C to −3.9°C) wet-bulb</li>
-              <li><strong>Marginal:</strong> 25–28°F (−3.9°C to −2.2°C) wet-bulb</li>
-              <li><strong>Too Warm:</strong> warmer than 28°F (−2.2°C) wet-bulb</li>
-            </ul>
-          </article>
+              <article class="methodology-card">
+                <h3>Where the Math &amp; Thresholds Come From</h3>
+                <p>
+                  <strong>Humidity-to-vapor-pressure curve:</strong> Calculated using the Arden Buck (1981) equation over liquid water, which matches standard aspirated psychrometers and published snowmaking charts.
+                </p>
+                <p>
+                  <strong>Air pressure adjustment:</strong> Estimated from elevation using the International Standard Atmosphere (ISA) formula, since thinner air at higher altitudes speeds up evaporation and slightly lowers wet-bulb temperature.
+                </p>
+                <p>
+                  <strong>Wet-bulb calculation &amp; chart lines:</strong> Solved directly from the psychrometric energy-balance equation (rather than using a coarse shortcut formula), so the curves drawn on the chart always match the displayed readout.
+                </p>
+                <p>
+                  <strong>Snowmaking zone thresholds:</strong> Based on standard ski-industry rules of thumb (matching guidance published by snowgun manufacturers such as HKD Snowmakers, which lists 28°F / −2°C wet-bulb start-up, and TechnoAlpin, which cites −2.5°C / ~27.5°F wet-bulb):
+                </p>
+                <ul>
+                  <li><strong>Optimal:</strong> 20°F (−6.7°C) wet-bulb or colder</li>
+                  <li><strong>Good:</strong> 20–25°F (−6.7°C to −3.9°C) wet-bulb</li>
+                  <li><strong>Marginal:</strong> 25–28°F (−3.9°C to −2.2°C) wet-bulb</li>
+                  <li><strong>Too Warm:</strong> warmer than 28°F (−2.2°C) wet-bulb</li>
+                </ul>
+              </article>
+            </div>
+          </div>
+        </details>
+      </section>
 
-          <article class="methodology-card methodology-disclaimers">
-            <h3>Real-World Limitations &amp; Disclaimers</h3>
-            <ul>
-              <li>
-                <strong>Weather model vs. on-hill sensor:</strong> Open-Meteo returns gridded model estimates, which can differ from a resort's on-mountain weather station (often by 1–4°F, especially during inversions or microclimates).
-              </li>
-              <li>
-                <strong>Gun &amp; water differences:</strong> Modern high-efficiency guns (or nucleation additives like Snomax) can sometimes make snow near 28–30°F wet-bulb, while older systems or warm pond water need slightly colder air—so 28°F wet-bulb is a rule of thumb, not a hard physical switch.
-              </li>
-              <li>
-                <strong>Approximate resort elevations &amp; standard pressure:</strong> Elevation values are approximate published base and summit figures (not surveyed or live-queried from a mapping service), and air pressure uses the standard atmosphere rather than passing high- or low-pressure weather systems (which typically shift wet-bulb by less than 0.3°F). If a resort's elevation looks off, please <a href="https://github.com/charlesbaer/snowmakingconditions/issues" target="_blank" rel="noopener noreferrer">open an issue</a> to suggest a correction.
-              </li>
-            </ul>
-          </article>
-        </div>
+      <!-- Real-World Limitations & Disclaimers -->
+      <section class="disclaimers-section" aria-labelledby="disclaimers-heading">
+        <details class="reference-details" id="disclaimers-details">
+          <summary class="reference-summary">
+            <h2 id="disclaimers-heading" class="section-heading">Real-World Limitations &amp; Disclaimers</h2>
+          </summary>
+          <div class="section-details-body">
+            <div class="disclaimers-card">
+              <ul>
+                <li>
+                  <strong>Weather model vs. on-hill sensor:</strong> Open-Meteo returns gridded model estimates, which can differ from a resort's on-mountain weather station (often by 1–4°F, especially during inversions or microclimates).
+                </li>
+                <li>
+                  <strong>Gun &amp; water differences:</strong> Modern high-efficiency guns (or nucleation additives like Snomax) can sometimes make snow near 28–30°F wet-bulb, while older systems or warm pond water need slightly colder air—so 28°F wet-bulb is a rule of thumb, not a hard physical switch.
+                </li>
+                <li>
+                  <strong>Approximate resort elevations &amp; standard pressure:</strong> Elevation values are approximate published base and summit figures (not surveyed or live-queried from a mapping service), and air pressure uses the standard atmosphere rather than passing high- or low-pressure weather systems (which typically shift wet-bulb by less than 0.3°F). If a resort's elevation looks off, please <a href="https://github.com/charlesbaer/snowmakingconditions/issues" target="_blank" rel="noopener noreferrer">open an issue</a> to suggest a correction.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </details>
       </section>
     </main>
 
