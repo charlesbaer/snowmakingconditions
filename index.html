@@ -161,11 +161,21 @@
         </section>
 
         <!-- Interactive Psychrometric Chart -->
+        <!-- Main Forecast Chart Panel -->
         <section class="chart-panel" aria-labelledby="chart-heading">
           <div class="panel-header">
             <div>
-              <h2 id="chart-heading" class="panel-title">Temperature &amp; Humidity Chart</h2>
+              <h2 id="chart-heading" class="panel-title">Hourly Wet-Bulb Forecast Chart</h2>
               <p class="panel-meta" id="chart-elevation-note">Calculated at standard sea-level pressure</p>
+            </div>
+            <div class="chart-header-actions">
+              <fieldset class="segmented-control" id="chart-mode-toggle">
+                <legend class="visually-hidden">Chart view</legend>
+                <input type="radio" name="chart-mode" id="chart-mode-line" value="line" checked />
+                <label for="chart-mode-line">Hourly Line</label>
+                <input type="radio" name="chart-mode" id="chart-mode-psychrometric" value="psychrometric" />
+                <label for="chart-mode-psychrometric">Temp vs RH</label>
+              </fieldset>
             </div>
             <div class="legend-strip" aria-label="Snowmaking zone legend">
               <span class="legend-item"><span class="legend-swatch zone-optimal" aria-hidden="true"></span>✦ Optimal ≤20°F wet-bulb</span>
