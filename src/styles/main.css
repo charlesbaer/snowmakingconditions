@@ -1158,6 +1158,206 @@ body {
   color: var(--accent);
 }
 
+/* Stacked Bar Chart (Daily Hours per Category) */
+.forecast-bar-chart {
+  margin-block-start: 0.65rem;
+}
+
+.stacked-bar-chart-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.stacked-bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.85rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.stacked-bar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.stacked-bar-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  border-radius: 3px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stacked-bar-swatch.zone-optimal {
+  background-color: var(--zone-optimal-ink);
+  color: #fff;
+}
+
+.stacked-bar-swatch.zone-good {
+  background-color: var(--zone-good-ink);
+  color: #fff;
+}
+
+.stacked-bar-swatch.zone-marginal {
+  background-color: var(--zone-marginal-ink);
+  color: #000;
+}
+
+.stacked-bar-swatch.zone-too-warm {
+  background-color: var(--zone-warm-ink);
+  color: #fff;
+}
+
+.stacked-bar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  gap: 0.45rem;
+}
+
+@media (max-width: 600px) {
+  .stacked-bar-grid {
+    grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
+    gap: 0.25rem;
+  }
+}
+
+.stacked-bar-day-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.25rem 0.45rem;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-align: center;
+  color: var(--text);
+  font-family: inherit;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  min-inline-size: 0;
+  position: relative;
+}
+
+.stacked-bar-day-btn:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.stacked-bar-day-btn:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.stacked-bar-day-btn.is-active,
+.stacked-bar-day-btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+  background-color: var(--surface-active);
+}
+
+.bar-day-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.bar-day-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.bar-day-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  line-height: 1.1;
+}
+
+.stacked-bar-svg {
+  inline-size: 100%;
+  max-inline-size: 32px;
+  block-size: 96px;
+  display: block;
+}
+
+.stacked-bar-bg {
+  fill: var(--surface-subtle);
+  stroke: var(--border);
+  stroke-width: 1px;
+}
+
+.bar-seg {
+  stroke-width: 0.5px;
+}
+
+.bar-seg.zone-optimal {
+  fill: var(--zone-optimal-ink);
+  stroke: color-mix(in oklab, var(--zone-optimal-ink) 70%, #fff);
+}
+
+.bar-seg.zone-good {
+  fill: var(--zone-good-ink);
+  stroke: color-mix(in oklab, var(--zone-good-ink) 70%, #fff);
+}
+
+.bar-seg.zone-marginal {
+  fill: var(--zone-marginal-ink);
+  stroke: color-mix(in oklab, var(--zone-marginal-ink) 70%, #000);
+}
+
+.bar-seg.zone-too-warm {
+  fill: var(--zone-warm-ink);
+  stroke: color-mix(in oklab, var(--zone-warm-ink) 70%, #fff);
+}
+
+.bar-day-footer {
+  margin-block-start: 0.15rem;
+}
+
+.bar-day-viable {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0.12rem 0.35rem;
+  border-radius: 999px;
+  line-height: 1.2;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.zone-pill-optimal {
+  background-color: var(--zone-optimal-fill);
+  color: var(--zone-optimal-ink);
+  border: 1px solid var(--zone-optimal-ink);
+}
+
+.zone-pill-good {
+  background-color: var(--zone-good-fill);
+  color: var(--zone-good-ink);
+  border: 1px solid var(--zone-good-ink);
+}
+
+.zone-pill-marginal {
+  background-color: var(--zone-marginal-fill);
+  color: var(--zone-marginal-ink);
+  border: 1px solid var(--zone-marginal-ink);
+}
+
+.zone-pill-too-warm {
+  background-color: var(--zone-warm-fill);
+  color: var(--zone-warm-ink);
+  border: 1px solid var(--zone-warm-ink);
+}
+
 /* Hourly Zone Timeline Strip */
 .hourly-timeline {
   margin-block-start: 0.65rem;

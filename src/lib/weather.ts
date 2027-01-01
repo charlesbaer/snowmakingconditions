@@ -58,6 +58,9 @@ export interface DailySnowmakingForecast {
   totalHours: number;
   viableHours: number;
   optimalHours: number;
+  goodHours: number;
+  marginalHours: number;
+  tooWarmHours: number;
   minWetBulbC: number;
   maxWetBulbC: number;
   bestHour: WeatherHourlyPoint;
@@ -405,13 +408,25 @@ export function buildDailyForecasts(
   for (const [dateKey, points] of groups) {
     let viableHours = 0;
     let optimalHours = 0;
+    let goodHours = 0;
+    let marginalHours = 0;
+    let tooWarmHours = 0;
     let minWetBulbC = points[0].wetBulbC;
     let maxWetBulbC = points[0].wetBulbC;
     let bestHour = points[0];
 
     for (const pt of points) {
       if (pt.assessment.viable) viableHours += 1;
-      if (pt.assessment.id === 'optimal') optimalHours += 1;
+      if (pt.assessment.id === 'optimal') {
+        optimalHours += 1;
+      } else if (pt.assessment.id === 'good') {
+        goodHours += 1;
+      } else if (pt.assessment.id === 'marginal') {
+        marginalHours += 1;
+      } else {
+        tooWarmHours += 1;
+      }
+
       if (pt.wetBulbC < minWetBulbC) {
         minWetBulbC = pt.wetBulbC;
         bestHour = pt;
@@ -427,6 +442,9 @@ export function buildDailyForecasts(
       totalHours: points.length,
       viableHours,
       optimalHours,
+      goodHours,
+      marginalHours,
+      tooWarmHours,
       minWetBulbC,
       maxWetBulbC,
       bestHour,
