@@ -235,7 +235,7 @@ export class StackedBarChart {
 
       const viable = document.createElement('span');
       viable.className = `bar-day-viable zone-pill-${day.bestAssessment.id}`;
-      viable.textContent = day.viableHours > 0 ? `${day.viableHours}h snow` : '0h snow';
+      viable.textContent = `${day.viableHours}h`;
 
       footer.appendChild(viable);
       btn.appendChild(footer);
