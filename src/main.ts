@@ -15,6 +15,7 @@ import {
 import { DEFAULT_RESORT_ID, resolveInitialResort } from './data/resorts/selection';
 import { HourlyTimeline } from './components/HourlyTimeline';
 import { type ChartPoint, SnowmakingChart } from './components/SnowmakingChart';
+import { WetBulbLineChart } from './components/WetBulbLineChart';
 import {
   type SnowmakingAssessment,
   type UnitSystem,
@@ -81,6 +82,7 @@ interface AppState {
   nearest: NearestResortResult[];
   hoverPoint: ChartPoint | null;
   pinnedPoint: ChartPoint | null;
+  chartMode: 'line' | 'psychrometric';
 }
 
 interface ActiveWeatherPoint {
@@ -149,8 +151,11 @@ const dom = {
   chartMount: mustEl<HTMLElement>('chart-mount'),
   chartElevationNote: mustEl<HTMLElement>('chart-elevation-note'),
   chartCaption: mustEl<HTMLElement>('chart-caption'),
+  chartModeLine: mustEl<HTMLInputElement>('chart-mode-line'),
+  chartModePsychrometric: mustEl<HTMLInputElement>('chart-mode-psychrometric'),
   probeText: mustEl<HTMLElement>('probe-text'),
   clearPinBtn: mustEl<HTMLButtonElement>('clear-pin-btn'),
+  whatifControls: mustEl<HTMLElement>('whatif-controls'),
   whatifTempLabel: mustEl<HTMLElement>('whatif-temp-label'),
   whatifTemp: mustEl<HTMLInputElement>('whatif-temp'),
   whatifRh: mustEl<HTMLInputElement>('whatif-rh'),
@@ -207,6 +212,7 @@ const state: AppState = {
   nearest: [],
   hoverPoint: null,
   pinnedPoint: null,
+  chartMode: 'line',
 };
 
 let activeAbortController: AbortController | null = null;
@@ -372,7 +378,10 @@ function renderLegendUnits(): void {
 function renderProbeBar(): void {
   const point = state.hoverPoint ?? state.pinnedPoint;
   if (!point) {
-    dom.probeText.textContent = getProbeHintText(isTouchDevice());
+    dom.probeText.textContent =
+      state.chartMode === 'line'
+        ? 'Move over the line chart to inspect hourly wet-bulb conditions, or click to jump to that hour.'
+        : getProbeHintText(isTouchDevice());
     dom.clearPinBtn.hidden = true;
     return;
   }
@@ -941,8 +950,43 @@ function applyWhatIfPin(): void {
   );
 }
 
+const lineChartMount = document.createElement('div');
+lineChartMount.className = 'chart-mount-line';
+
+const psychrometricMount = document.createElement('div');
+psychrometricMount.className = 'chart-mount-psychrometric';
+
+dom.chartMount.replaceChildren(lineChartMount);
+
+const lineChart = new WetBulbLineChart(
+  lineChartMount,
+  {
+    units: state.units,
+    elevationMeters: getActiveElevationMeters(),
+    resortLabel: getActiveResort().name,
+    hourly: [],
+    activeOffsetHours: 0,
+    hoverOffsetHours: null,
+  },
+  {
+    onHover(pt) {
+      if (pt) {
+        state.hoverPoint = { tempC: pt.tempC, rh: pt.rh };
+        const todayKey = state.weather?.hourly[0]?.dateKey ?? '';
+        dom.probeText.textContent = `${formatFullDateTime(pt.time, pt.dateKey === todayKey)} (+${pt.offsetHours}h): ${formatTemp(pt.wetBulbC, state.units, 1)} wet-bulb (${pt.assessment.label}) · ${formatTemp(pt.tempC, state.units, 1)} air · ${Math.round(pt.rh)}% humidity`;
+      } else {
+        state.hoverPoint = null;
+        renderProbeBar();
+      }
+    },
+    onSelectOffset(offset) {
+      setSliderOffset(offset);
+    },
+  },
+);
+
 const chart = new SnowmakingChart(
-  dom.chartMount,
+  psychrometricMount,
   {
     units: state.units,
     elevationMeters: getActiveElevationMeters(),
@@ -980,20 +1024,41 @@ const chart = new SnowmakingChart(
 function syncChart(): void {
   const resort = getActiveResort();
   const active = getActivePoint();
-  const forecastWindow = state.weather
-    ? state.weather.hourly.slice(state.sliderOffset, state.sliderOffset + 73)
-    : [];
+  const isLineMode = state.chartMode === 'line';
 
-  chart.update({
-    units: state.units,
-    elevationMeters: getActiveElevationMeters(),
-    resortLabel: resort.name,
-    current: active ? { tempC: active.tempC, rh: active.rh } : null,
-    hourly: forecastWindow,
-    showForecast: state.showForecast,
-    activeOffsetHours: active ? active.offsetHours : 0,
-    pinned: state.pinnedPoint,
-  });
+  if (isLineMode) {
+    if (dom.chartMount.firstChild !== lineChartMount) {
+      dom.chartMount.replaceChildren(lineChartMount);
+    }
+    dom.whatifControls.hidden = true;
+    lineChart.update({
+      units: state.units,
+      elevationMeters: getActiveElevationMeters(),
+      resortLabel: resort.name,
+      hourly: state.weather ? state.weather.hourly : [],
+      activeOffsetHours: state.sliderOffset,
+      hoverOffsetHours: null,
+    });
+  } else {
+    if (dom.chartMount.firstChild !== psychrometricMount) {
+      dom.chartMount.replaceChildren(psychrometricMount);
+    }
+    dom.whatifControls.hidden = false;
+    const forecastWindow = state.weather
+      ? state.weather.hourly.slice(state.sliderOffset, state.sliderOffset + 73)
+      : [];
+
+    chart.update({
+      units: state.units,
+      elevationMeters: getActiveElevationMeters(),
+      resortLabel: resort.name,
+      current: active ? { tempC: active.tempC, rh: active.rh } : null,
+      hourly: forecastWindow,
+      showForecast: state.showForecast,
+      activeOffsetHours: active ? active.offsetHours : 0,
+      pinned: state.pinnedPoint,
+    });
+  }
 }
 
 async function loadWeather(forceRefresh = false): Promise<void> {
@@ -1253,6 +1318,22 @@ dom.forecastToggle.addEventListener('change', () => {
   state.showForecast = dom.forecastToggle.checked;
   writeStorage(STORAGE_KEYS.showForecast, String(state.showForecast));
   syncChart();
+});
+
+dom.chartModeLine.addEventListener('change', () => {
+  if (dom.chartModeLine.checked) {
+    state.chartMode = 'line';
+    renderProbeBar();
+    syncChart();
+  }
+});
+
+dom.chartModePsychrometric.addEventListener('change', () => {
+  if (dom.chartModePsychrometric.checked) {
+    state.chartMode = 'psychrometric';
+    renderProbeBar();
+    syncChart();
+  }
 });
 
 dom.forecastSlider.addEventListener('input', () => {
