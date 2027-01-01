@@ -14,6 +14,7 @@ import {
 } from './data/resorts';
 import { DEFAULT_RESORT_ID, resolveInitialResort } from './data/resorts/selection';
 import { HourlyTimeline } from './components/HourlyTimeline';
+import { StackedBarChart } from './components/StackedBarChart';
 import { type ChartPoint, SnowmakingChart } from './components/SnowmakingChart';
 import {
   type SnowmakingAssessment,
@@ -138,6 +139,7 @@ const dom = {
   bandSummit: mustEl<HTMLInputElement>('band-summit'),
   forecastToggle: mustEl<HTMLInputElement>('forecast-toggle'),
   forecastSlider: mustEl<HTMLInputElement>('forecast-slider'),
+  forecastBarChart: mustEl<HTMLElement>('forecast-bar-chart'),
   hourlyTimeline: mustEl<HTMLElement>('hourly-timeline'),
   sliderReadout: mustEl<HTMLOutputElement>('slider-readout'),
   resetNowBtn: mustEl<HTMLButtonElement>('reset-now-btn'),
@@ -572,6 +574,12 @@ const hourlyTimelineControl = new HourlyTimeline(dom.hourlyTimeline, {
   },
 });
 
+const stackedBarChartControl = new StackedBarChart(dom.forecastBarChart, {
+  onSelectDay(day) {
+    const targetOffset = day.isToday ? 0 : day.bestHour.offsetHours;
+    setSliderOffset(targetOffset);
+  },
+});
 
 function renderTimeline(): void {
   const weather = state.weather;
@@ -586,6 +594,7 @@ function renderTimeline(): void {
     lastTimelineButtonsKey = '';
     dom.sliderDateTicks.replaceChildren();
     hourlyTimelineControl.update([], 0, state.units);
+    stackedBarChartControl.update([], '');
     return;
   }
 
@@ -615,6 +624,8 @@ function renderTimeline(): void {
   }
 
   const activeDateKey = active?.dateKey ?? todayKey;
+  stackedBarChartControl.update(weather.daily, activeDateKey);
+
   const buttonsKey = `${weather.resortId}:${weather.band}:${weather.fetchedAtMs}:${state.units}`;
   if (
     buttonsKey === lastTimelineButtonsKey &&

@@ -200,7 +200,7 @@
               <div id="chart-mount" class="chart-mount"></div>
             </div>
 
-            <div class="timeline-panel" aria-label="7-day forecast scrubber">
+            <div class="timeline-panel" aria-label="7-Day forecast snowmaking hours">
               <div class="timeline-header">
                 <div class="timeline-label-group">
                   <label for="forecast-slider" class="control-label">7-Day Forecast</label>
@@ -209,10 +209,11 @@
                 <button type="button" id="reset-now-btn" class="text-btn" hidden>Back to Now</button>
               </div>
               <div id="hourly-timeline" class="hourly-timeline" hidden></div>
+              <div id="forecast-bar-chart" class="forecast-bar-chart"></div>
               <input
                 type="range"
                 id="forecast-slider"
-                class="timeline-slider"
+                class="timeline-slider visually-hidden"
                 min="0"
                 max="168"
                 step="1"
@@ -220,7 +221,7 @@
                 aria-valuetext="Now (Model)"
                 disabled
               />
-              <div id="slider-date-ticks" class="timeline-ticks" role="group" aria-label="Jump to forecast date"></div>
+              <div id="slider-date-ticks" class="timeline-ticks" role="group" aria-label="Jump to forecast date" hidden></div>
             </div>
 
             <div class="timeline-methodology-note">

@@ -97,6 +97,9 @@ describe('buildDailyForecasts', () => {
     expect(days5[0].totalHours).toBe(6);
     expect(days5[0].viableHours).toBe(4); // 27, 25, 23, 21
     expect(days5[0].optimalHours).toBe(0);
+    expect(days5[0].goodHours).toBe(3);
+    expect(days5[0].marginalHours).toBe(1);
+    expect(days5[0].tooWarmHours).toBe(2);
     expect(days5[0].bestHour.time).toBe('2026-12-30T23:00');
     expect(days5[0].bestAssessment.id).toBe('good');
 
@@ -106,6 +109,9 @@ describe('buildDailyForecasts', () => {
     expect(days5[1].totalHours).toBe(24);
     expect(days5[1].viableHours).toBe(24);
     expect(days5[1].optimalHours).toBe(10); // hours 0..9 (17°F and 19°F)
+    expect(days5[1].goodHours).toBe(0);
+    expect(days5[1].marginalHours).toBe(14);
+    expect(days5[1].tooWarmHours).toBe(0);
     expect(days5[1].bestHour.time).toBe('2026-12-31T05:00');
     expect(days5[1].bestHour.offsetHours).toBe(11);
     expect(days5[1].bestAssessment.id).toBe('optimal');
