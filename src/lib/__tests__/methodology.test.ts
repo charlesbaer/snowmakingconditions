@@ -88,3 +88,16 @@ describe('Calculation Methodology Section (index.html)', () => {
     expect(sectionHtml).not.toContain('<script');
   });
 });
+
+describe('Site Footer (index.html)', () => {
+  it('contains a link to the GitHub repository with secure attributes', () => {
+    const footerMatch = htmlContent.match(/<footer class="site-footer"[\s\S]*?<\/footer>/);
+    expect(footerMatch).not.toBeNull();
+    const footerHtml = footerMatch ? footerMatch[0] : '';
+
+    expect(footerHtml).toContain('href="https://github.com/charlesbaer/snowmakingconditions"');
+    expect(footerHtml).toContain('rel="noopener noreferrer"');
+    expect(footerHtml).toContain('target="_blank"');
+    expect(footerHtml).toContain('GitHub');
+  });
+});
