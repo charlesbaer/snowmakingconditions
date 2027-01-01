@@ -143,6 +143,8 @@ describe('Site Footer (index.html)', () => {
     const footerHtml = footerMatch ? footerMatch[0] : '';
 
     expect(footerHtml).toContain('href="https://github.com/charlesbaer/snowmakingconditions"');
+    const gitHubLinkMatches = footerHtml.match(/href="https:\/\/github\.com\/charlesbaer\/snowmakingconditions"/g);
+    expect(gitHubLinkMatches).toHaveLength(1);
     expect(footerHtml).toContain('rel="noopener noreferrer"');
     expect(footerHtml).toContain('target="_blank"');
     expect(footerHtml).toContain('GitHub');
