@@ -89,8 +89,22 @@ describe('Calculation Methodology Section (index.html)', () => {
   });
 });
 
+describe('Timeline Methodology Link (index.html)', () => {
+  it('contains a link below the forecast slider pointing to #methodology-heading', () => {
+    const chartFigureMatch = htmlContent.match(/<figure class="chart-figure"[\s\S]*?<\/figure>/);
+    expect(chartFigureMatch).not.toBeNull();
+    const figureHtml = chartFigureMatch ? chartFigureMatch[0] : '';
+
+    const timelineIndex = figureHtml.indexOf('class="timeline-panel"');
+    const linkIndex = figureHtml.indexOf('href="#methodology-heading"');
+    expect(timelineIndex).toBeGreaterThan(-1);
+    expect(linkIndex).toBeGreaterThan(timelineIndex);
+    expect(figureHtml).toContain('How this was calculated</a>');
+  });
+});
+
 describe('Site Footer (index.html)', () => {
-  it('contains a link to the GitHub repository with secure attributes', () => {
+  it('contains a link to the GitHub repository with secure attributes and no methodology link', () => {
     const footerMatch = htmlContent.match(/<footer class="site-footer"[\s\S]*?<\/footer>/);
     expect(footerMatch).not.toBeNull();
     const footerHtml = footerMatch ? footerMatch[0] : '';
@@ -99,5 +113,7 @@ describe('Site Footer (index.html)', () => {
     expect(footerHtml).toContain('rel="noopener noreferrer"');
     expect(footerHtml).toContain('target="_blank"');
     expect(footerHtml).toContain('GitHub');
+    expect(footerHtml).not.toContain('href="#methodology-heading"');
+    expect(footerHtml).not.toContain('How this data was calculated');
   });
 });
