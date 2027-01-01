@@ -105,6 +105,7 @@ describe('anchorNav', () => {
       preventDefault: vi.fn(),
     };
 
+    // Trigger click listener
     listeners['click'][0](event);
 
     expect(event.preventDefault).toHaveBeenCalled();

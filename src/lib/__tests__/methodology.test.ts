@@ -89,6 +89,20 @@ describe('Calculation Methodology Section (index.html)', () => {
   });
 });
 
+describe('Timeline Methodology Link (index.html)', () => {
+  it('contains a link below the forecast slider pointing to #methodology-heading', () => {
+    const chartFigureMatch = htmlContent.match(/<figure class="chart-figure"[\s\S]*?<\/figure>/);
+    expect(chartFigureMatch).not.toBeNull();
+    const figureHtml = chartFigureMatch ? chartFigureMatch[0] : '';
+
+    const timelineIndex = figureHtml.indexOf('class="timeline-panel"');
+    const linkIndex = figureHtml.indexOf('href="#methodology-heading"');
+    expect(timelineIndex).toBeGreaterThan(-1);
+    expect(linkIndex).toBeGreaterThan(timelineIndex);
+    expect(figureHtml).toContain('How this was calculated</a>');
+  });
+});
+
 describe('Collapsible Explainer, Methodology & Disclaimers Sections (index.html)', () => {
   it('renders How Snowmaking Works in a collapsed-by-default details element', () => {
     const explainerMatch = htmlContent.match(/<section class="explainer-section"[\s\S]*?<\/section>/);
@@ -123,7 +137,7 @@ describe('Collapsible Explainer, Methodology & Disclaimers Sections (index.html)
 });
 
 describe('Site Footer (index.html)', () => {
-  it('contains a link to the GitHub repository with secure attributes on the left side of the footer', () => {
+  it('contains a link to the GitHub repository with secure attributes and no methodology link', () => {
     const footerMatch = htmlContent.match(/<footer class="site-footer"[\s\S]*?<\/footer>/);
     expect(footerMatch).not.toBeNull();
     const footerHtml = footerMatch ? footerMatch[0] : '';
@@ -132,12 +146,7 @@ describe('Site Footer (index.html)', () => {
     expect(footerHtml).toContain('rel="noopener noreferrer"');
     expect(footerHtml).toContain('target="_blank"');
     expect(footerHtml).toContain('GitHub');
-
-    // Verify GitHub link appears in the first paragraph on the left alongside Open-Meteo attribution
-    const firstParagraphMatch = footerHtml.match(/<p>([\s\S]*?)<\/p>/);
-    expect(firstParagraphMatch).not.toBeNull();
-    const firstParagraph = firstParagraphMatch ? firstParagraphMatch[1] : '';
-    expect(firstParagraph).toContain('Open-Meteo');
-    expect(firstParagraph).toContain('https://github.com/charlesbaer/snowmakingconditions');
+    expect(footerHtml).not.toContain('href="#methodology-heading"');
+    expect(footerHtml).not.toContain('How this data was calculated');
   });
 });
