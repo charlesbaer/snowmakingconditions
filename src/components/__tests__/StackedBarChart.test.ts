@@ -196,10 +196,31 @@ describe('StackedBarChart', () => {
     dayBtns[1].click();
     expect(onSelectDay).toHaveBeenCalledWith(days[1]);
 
+    // Footer viable hours label does not include 'snow' to avoid confusion with natural snowfall
+    const viablePills = mount.querySelectorAll('bar-day-viable');
+    expect(viablePills).toHaveLength(2);
+    expect(viablePills[0].textContent).toBe('5h');
+    expect(viablePills[1].textContent).toBe('24h');
+    expect(viablePills[0].textContent).not.toContain('snow');
+    expect(viablePills[1].textContent).not.toContain('snow');
+
     // syncActive updates pressed state
     chart.syncActive('2027-01-02');
     expect(dayBtns[0].getAttribute('aria-pressed')).toBe('false');
     expect(dayBtns[1].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('formats 0 viable hours without snow suffix', () => {
+    const hourly = [makePoint('2027-01-01', 0, 0, 35)]; // 35F wet-bulb is too-warm
+    const days = buildDailyForecasts(hourly, 1);
+    const mount = new FakeHtmlElement('div');
+    const chart = new StackedBarChart(mount as unknown as HTMLElement);
+    chart.update(days, '2027-01-01');
+
+    const viablePills = mount.querySelectorAll('bar-day-viable');
+    expect(viablePills).toHaveLength(1);
+    expect(viablePills[0].textContent).toBe('0h');
+    expect(viablePills[0].textContent).not.toContain('snow');
   });
 
   it('hides container when daily list is empty', () => {
