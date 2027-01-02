@@ -2,11 +2,11 @@ import { defineConfig, type Plugin } from 'vite';
 
 const PRODUCTION_CSP = [
   "default-src 'none'",
-  "script-src 'self'",
+  "script-src 'self' https://www.googletagmanager.com",
   "style-src 'self'",
   "font-src 'self'",
-  "img-src 'self' data:",
-  "connect-src https://api.open-meteo.com",
+  "img-src 'self' data: https://*.google-analytics.com https://www.googletagmanager.com",
+  "connect-src https://api.open-meteo.com https://*.google-analytics.com https://*.analytics.google.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",

@@ -1,8 +1,9 @@
 # Repository Guidelines (`AGENTS.md`)
 
-Static, zero-runtime-dependency web app built with Vite, TypeScript, and Vanilla CSS, deployed automatically to GitHub Pages on merges to `main`.
+Static web app built with Vite, TypeScript, and Vanilla CSS, deployed automatically to GitHub Pages and Firebase Hosting on merges to `main`. Uses the modular `firebase` SDK solely for host-gated Google Analytics on production Firebase Hosting origins.
 
 ## Key Files
+- `src/lib/analytics.ts` — Host-gated, fail-safe Google Analytics for Firebase initializer (enabled only on `snowmaking-conditions.web.app` and `snowmaking-conditions.firebaseapp.com`).
 - `src/lib/psychrometrics.ts` — Arden Buck saturation vapor pressure, elevation-adjusted wet-bulb solver, iso-wet-bulb curve, and zone classification (`optimal`, `good`, `marginal`, `too-warm`).
 - `src/lib/weather.ts` — Open-Meteo 8-day hourly weather client, bounded TTL cache, 12s timeout, `parseOpenMeteoResponse` validator, and `buildDailyForecasts`.
 - `src/data/resorts/schema.ts` — `Resort` / `ResortPack` schema and strict runtime validator.
@@ -28,10 +29,10 @@ rg -n "innerHTML|outerHTML|insertAdjacentHTML" src/
 ## Security & Privacy Invariants
 - **No unsafe DOM sinks**: Use `document.createElement`, `textContent`, and `replaceChildren` instead of `innerHTML`, `outerHTML`, or `insertAdjacentHTML`.
 - **No inline scripts or inline styles**: Keep all scripts and styles in external modules/stylesheets so the production CSP stays clean without `'unsafe-inline'`.
-- **Preserve CSP & referrer hygiene**: Do not weaken `Content-Security-Policy` in `vite.config.ts` (including `require-trusted-types-for 'script'` and `connect-src https://api.open-meteo.com`) or remove `no-referrer` meta/fetch settings.
+- **Preserve CSP & referrer hygiene**: Do not weaken `Content-Security-Policy` in `vite.config.ts` or `firebase.json` (keep `require-trusted-types-for 'script'`, `style-src 'self'`, `font-src 'self'`, and only Open-Meteo + Firebase/GA4 origins) or remove `no-referrer` meta/fetch settings.
 - **Validate untrusted data strictly**: Keep finite/range/regex checks in `src/lib/weather.ts` (`parseOpenMeteoResponse`), `src/data/resorts/schema.ts` (`validateResortPack`), and geolocation handling in `src/main.ts`.
-- **Client-only geolocation**: User coordinates must stay strictly in the browser; only the selected resort's coordinates are queried from Open-Meteo.
-- **Dependencies**: Avoid adding runtime npm dependencies unless explicitly requested.
+- **Client-only geolocation**: User coordinates must stay strictly in the browser; only the selected resort's coordinates are queried from Open-Meteo (and never sent to analytics).
+- **Dependencies**: Avoid adding additional runtime npm dependencies unless explicitly requested (`firebase` is included solely for analytics).
 
 ## Automated Issue-to-PR Rules
 - Always branch from the latest `origin/main` using `issue-<number>-<short-kebab-slug>`.

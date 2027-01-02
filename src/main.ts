@@ -33,6 +33,7 @@ import {
 } from './lib/psychrometrics';
 import { buildShareUrl, formatDocumentTitle, resolveInitialBand } from './lib/urlState';
 import { scrollIntoViewIfNeeded } from './lib/viewport';
+import { initAnalytics } from './lib/analytics';
 import { setupAnchorNavigation } from './lib/anchorNav';
 import {
   getFocusedDateKey,
@@ -1438,6 +1439,7 @@ function init(): void {
   coarsePointerQuery?.addEventListener('change', syncPointerCopy);
   renderReferenceTable();
   setupAnchorNavigation();
+  void initAnalytics();
   void loadWeather();
 }
 
